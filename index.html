@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>英语词汇学习应用 · 体验版</title>
+<style>
+  :root{
+    --bg:#eef4fc; --bg2:#f7fbff; --card:#ffffff; --ink:#16324f; --muted:#5b7a99;
+    --blue:#1f6fe0; --blue-d:#1859b8; --blue-soft:#e3eefc; --line:#d7e5f5;
+    --red:#d64545; --red-soft:#fdecec; --amber:#c47b12; --amber-soft:#fdf3e0;
+    --green:#1d8a52; --green-soft:#e6f6ee; --gold:#e8a13a;
+    --shadow:0 10px 30px rgba(31,90,160,.12);
+    --radius:18px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0b1626; --bg2:#0e1c33; --card:#13263f; --ink:#e6f0fb; --muted:#93b2d1;
+      --blue:#4d97f2; --blue-d:#2f7ade; --blue-soft:#1a3355; --line:#23405f;
+      --red:#f08080; --red-soft:#3d2226; --amber:#eab308; --amber-soft:#38300f;
+      --green:#4ade80; --green-soft:#123324; --gold:#f2b04e;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; color:var(--ink);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:linear-gradient(180deg,var(--bg2) 0,var(--bg) 320px);
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+    min-height:100vh;
+  }
+  button{font:inherit;cursor:pointer;min-height:44px}
+  .wrap{max-width:880px;margin:0 auto;padding:20px 16px 40px}
+
+  /* ---------- header ---------- */
+  header.top{display:flex;align-items:center;gap:14px;padding:6px 2px 4px}
+  .logo{flex:0 0 auto;width:52px;height:52px;border-radius:14px;background:linear-gradient(145deg,var(--blue),var(--blue-d));
+    display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow)}
+  .logo svg{width:30px;height:30px}
+  header.top h1{margin:0;font-size:26px;letter-spacing:.02em;line-height:1.2}
+  header.top p{margin:3px 0 0;color:var(--muted);font-size:14px;line-height:1.45}
+  .badge{display:inline-block;margin-top:7px;padding:3px 10px;border-radius:999px;background:var(--blue-soft);
+    color:var(--blue-d);font-size:12.5px;font-weight:600}
+  @media (prefers-color-scheme: dark){ .badge{color:var(--blue)} }
+
+  /* ---------- stats ---------- */
+  .stats{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:16px 18px}
+  .stats-row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .stats .big{font-size:15px;font-weight:600}
+  .stats .big b{font-size:30px;color:var(--blue);font-variant-numeric:tabular-nums}
+  .checkin{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--muted);font-weight:600}
+  .checkin .dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center}
+  .checkin.done{color:var(--green)}
+  .checkin.done .dot{background:var(--green);border-color:var(--green)}
+  .checkin svg{width:13px;height:13px;stroke:#fff;opacity:0}
+  .checkin.done svg{opacity:1}
+  .bar{height:10px;border-radius:99px;background:var(--blue-soft);margin-top:12px;overflow:hidden}
+  .bar>i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--blue),#57a7f5);transition:width .45s ease}
+  .stat-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:14px}
+  .stat{text-align:center;padding:10px 4px;border-radius:12px;background:var(--bg2);border:1px solid var(--line)}
+  .stat b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+  .stat span{font-size:12.5px;color:var(--muted)}
+  @media (max-width:520px){ .stat-grid{grid-template-columns:repeat(3,1fr)} header.top h1{font-size:22px} }
+
+  /* ---------- tabs ---------- */
+  nav.tabs{display:flex;gap:8px;margin:18px 0 16px;flex-wrap:wrap}
+  nav.tabs button{flex:1 1 auto;padding:10px 8px;border-radius:999px;border:1.5px solid var(--line);
+    background:var(--card);color:var(--muted);font-weight:600;font-size:15px;transition:all .15s}
+  nav.tabs button.active{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:var(--shadow)}
+  nav.tabs button .n{font-variant-numeric:tabular-nums;opacity:.85;font-size:13px}
+
+  .view{display:none}
+  .view.active{display:block;animation:fade .25s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion: reduce){ .view.active{animation:none} .bar>i{transition:none} .card-inner{transition:none} }
+
+  /* ---------- study card ---------- */
+  .queue-meta{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:13.5px;margin:0 2px 10px;flex-wrap:wrap;gap:6px}
+  .card-scene{perspective:1200px}
+  .card-inner{position:relative;height:350px;transition:transform .55s cubic-bezier(.4,.1,.2,1);transform-style:preserve-3d}
+  .card-inner.flipped{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+    background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 24px;text-align:center}
+  .face.back{transform:rotateY(180deg);justify-content:center}
+  .word{font-family:Georgia,"Times New Roman",serif;font-size:52px;font-weight:700;letter-spacing:.01em;line-height:1.1;word-break:break-word}
+  @media (max-width:520px){ .word{font-size:42px} .card-inner{height:330px} }
+  .phon{margin-top:14px;color:var(--muted);font-size:16px;line-height:1.7}
+  .phon b{color:var(--ink);font-weight:600}
+  .card-tools{position:absolute;top:14px;right:14px;display:flex;gap:8px}
+  .icon-btn{width:44px;height:44px;min-height:44px;border-radius:50%;border:1px solid var(--line);
+    background:var(--bg2);display:flex;align-items:center;justify-content:center;padding:0}
+  .icon-btn svg{width:21px;height:21px}
+  .icon-btn .spk{stroke:var(--blue);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .icon-btn .star{fill:none;stroke:var(--muted);stroke-width:1.8;stroke-linejoin:round}
+  .icon-btn.faved .star{fill:var(--gold);stroke:var(--gold)}
+  .flip-hint{margin-top:26px;color:var(--muted);font-size:13.5px}
+  .flip-btn{margin-top:14px;padding:11px 30px;border:none;border-radius:999px;background:var(--blue);color:#fff;font-weight:700;font-size:16px}
+  .flip-btn:active{background:var(--blue-d)}
+  .defs{margin-top:16px;text-align:left;max-width:520px;width:100%}
+  .defs p{margin:8px 0;font-size:19px;line-height:1.55;padding:10px 14px;background:var(--bg2);border:1px solid var(--line);border-radius:12px}
+  .face.back .word{font-size:34px}
+  .face.back .phon{margin-top:6px;font-size:14.5px}
+
+  .grades{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:16px}
+  .grades button{padding:14px 6px;border-radius:16px;border:1.5px solid;font-weight:700;font-size:17px;background:var(--card);transition:all .15s}
+  .grades button small{display:block;font-weight:500;font-size:12px;margin-top:3px;opacity:.8}
+  .g-forgot{color:var(--red);border-color:var(--red)}
+  .g-vague{color:var(--amber);border-color:var(--amber)}
+  .g-know{color:var(--green);border-color:var(--green)}
+  .grades button:not(:disabled):active{transform:scale(.97)}
+  .g-forgot:not(:disabled):hover{background:var(--red-soft)}
+  .g-vague:not(:disabled):hover{background:var(--amber-soft)}
+  .g-know:not(:disabled):hover{background:var(--green-soft)}
+  .grades button:disabled{opacity:.38;cursor:not-allowed}
+  .kbd-hint{text-align:center;color:var(--muted);font-size:12.5px;margin-top:12px}
+  @media (max-width:640px){ .kbd-hint{display:none} }
+
+  .done-panel{background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);
+    padding:38px 24px;text-align:center}
+  .done-panel .ring{width:76px;height:76px;margin:0 auto 16px;border-radius:50%;background:var(--green-soft);
+    display:flex;align-items:center;justify-content:center}
+  .done-panel .ring svg{width:38px;height:38px;stroke:var(--green);fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+  .done-panel h2{margin:0 0 8px;font-size:24px}
+  .done-panel p{margin:0 auto 22px;color:var(--muted);line-height:1.65;max-width:440px}
+  .btn-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .btn{padding:12px 24px;border-radius:999px;border:1.5px solid var(--blue);background:var(--card);color:var(--blue);font-weight:700;font-size:15.5px}
+  .btn.primary{background:var(--blue);color:#fff}
+  .btn:active{transform:scale(.97)}
+
+  /* ---------- quiz ---------- */
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:28px 24px}
+  .panel h2{margin:0 0 8px;font-size:22px}
+  .panel .sub{color:var(--muted);line-height:1.65;margin:0 0 20px}
+  .quiz-meta{display:flex;justify-content:space-between;color:var(--muted);font-size:13.5px;margin-bottom:8px}
+  .quiz-word{font-family:Georgia,"Times New Roman",serif;font-size:42px;font-weight:700;text-align:center;margin:16px 0 4px}
+  .quiz-phon{text-align:center;color:var(--muted);margin-bottom:22px;font-size:15px}
+  .opts{display:grid;gap:10px}
+  .opts button{text-align:left;padding:15px 18px;border-radius:14px;border:1.5px solid var(--line);
+    background:var(--bg2);color:var(--ink);font-size:16.5px;line-height:1.45;transition:all .15s}
+  .opts button:not(:disabled):hover{border-color:var(--blue)}
+  .opts button.correct{background:var(--green-soft);border-color:var(--green);color:var(--green);font-weight:700}
+  .opts button.wrong{background:var(--red-soft);border-color:var(--red);color:var(--red);font-weight:700}
+  .opts button:disabled{cursor:default;opacity:.92}
+  .quiz-foot{margin-top:20px;text-align:center;min-height:48px}
+  .score-big{font-size:56px;font-weight:800;color:var(--blue);text-align:center;line-height:1.1}
+  .score-big small{font-size:22px;color:var(--muted);font-weight:600}
+  .review-list{margin-top:18px;display:grid;gap:10px;text-align:left}
+  .review-item{padding:13px 16px;border-radius:12px;background:var(--bg2);border:1px solid var(--line);line-height:1.55}
+  .review-item .w{font-family:Georgia,serif;font-weight:700;font-size:18px}
+  .review-item .mine{color:var(--red)}
+  .review-item .right{color:var(--green);font-weight:600}
+
+  /* ---------- lists ---------- */
+  .list-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .list-head h2{margin:0;font-size:20px}
+  .list-head p{margin:4px 0 0;color:var(--muted);font-size:13.5px}
+  .word-list{display:grid;gap:10px}
+  .word-item{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px 18px;
+    display:flex;gap:12px;align-items:flex-start;box-shadow:0 4px 14px rgba(31,90,160,.06)}
+  .word-item .main{flex:1;min-width:0}
+  .word-item .w{font-family:Georgia,serif;font-size:21px;font-weight:700}
+  .word-item .p{color:var(--muted);font-size:13.5px;margin-left:8px}
+  .word-item .d{color:var(--ink);margin-top:5px;line-height:1.55;font-size:15px}
+  .word-item .d div{margin:2px 0}
+  .tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;margin-left:8px;vertical-align:2px}
+  .tag.forgot{background:var(--red-soft);color:var(--red)}
+  .tag.vague{background:var(--amber-soft);color:var(--amber)}
+  .tag.quiz{background:var(--blue-soft);color:var(--blue-d)}
+  .mini-btn{flex:0 0 auto;width:44px;height:44px;min-height:44px;border-radius:50%;border:1px solid var(--line);
+    background:var(--bg2);display:flex;align-items:center;justify-content:center;padding:0}
+  .mini-btn svg{width:20px;height:20px}
+  .mini-btn .star{fill:none;stroke:var(--muted);stroke-width:1.8;stroke-linejoin:round}
+  .mini-btn.faved .star{fill:var(--gold);stroke:var(--gold)}
+  .mini-btn .x{stroke:var(--muted);stroke-width:2;stroke-linecap:round}
+  .empty{background:var(--card);border:1.5px dashed var(--line);border-radius:18px;padding:40px 22px;text-align:center;color:var(--muted);line-height:1.7}
+  .empty b{color:var(--ink);font-size:17px;display:block;margin-bottom:6px}
+
+  /* ---------- search ---------- */
+  .search-box{position:relative;margin-bottom:12px}
+  .search-box svg{position:absolute;left:16px;top:50%;transform:translateY(-50%);width:20px;height:20px;
+    stroke:var(--muted);fill:none;stroke-width:2;stroke-linecap:round}
+  .search-box input{width:100%;padding:15px 16px 15px 46px;border-radius:999px;border:1.5px solid var(--line);
+    background:var(--card);color:var(--ink);font-size:16px;outline:none;min-height:52px}
+  .search-box input:focus{border-color:var(--blue)}
+  .chips{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .chips button{padding:8px 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);
+    color:var(--muted);font-weight:600;font-size:14px}
+  .chips button.active{background:var(--blue-soft);border-color:var(--blue);color:var(--blue-d)}
+  .result-count{color:var(--muted);font-size:13.5px;margin:0 2px 12px}
+
+  footer{margin-top:30px;text-align:center;color:var(--muted);font-size:13px;line-height:1.8;padding:0 10px}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+        <path d="M9 7h7M9 11h5"/>
+      </svg>
+    </div>
+    <div>
+      <h1>英语词汇学习</h1>
+      <p>每天 20 词 · 间隔复习 · 自测巩固，帮大学生把核心词汇记牢。</p>
+      <span class="badge">自主研发 · AI 辅助编程 · 公开体验版</span>
+    </div>
+  </header>
+
+  <section class="stats" aria-label="学习进度">
+    <div class="stats-row">
+      <div class="big">今日进度 <b id="statMastered">0</b> / 20 词</div>
+      <div class="checkin" id="checkin">
+        <span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span>
+        <span id="checkinText">完成今日 20 词即可打卡</span>
+      </div>
+    </div>
+    <div class="bar" role="progressbar" aria-label="今日进度" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0" id="progressBar"><i id="progressFill"></i></div>
+    <div class="stat-grid">
+      <div class="stat"><b id="statSeen">0</b><span>累计已学</span></div>
+      <div class="stat"><b id="statWrong">0</b><span>错词本</span></div>
+      <div class="stat"><b id="statFav">0</b><span>我的收藏</span></div>
+      <div class="stat"><b id="statQuiz">—</b><span>最近自测</span></div>
+      <div class="stat"><b id="statStreak">0 天</b><span>连续打卡</span></div>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist" aria-label="功能">
+    <button role="tab" class="active" data-view="study">今日学习</button>
+    <button role="tab" data-view="quiz">10 题自测</button>
+    <button role="tab" data-view="wrong">错词本 <span class="n" id="tabWrongN"></span></button>
+    <button role="tab" data-view="search">词库搜索</button>
+  </nav>
+
+  <!-- ===== 今日学习 ===== -->
+  <section class="view active" id="view-study">
+    <div id="studyMain">
+      <div class="queue-meta">
+        <span id="queueLabel">今日新词 · 第 1 组</span>
+        <span id="queueLeft"></span>
+      </div>
+      <div class="card-scene">
+        <div class="card-inner" id="cardInner">
+          <div class="face front">
+            <div class="card-tools">
+              <button class="icon-btn" id="speakBtn" aria-label="朗读单词">
+                <svg viewBox="0 0 24 24"><path class="spk" d="M11 5L6 9H3v6h3l5 4z"/><path class="spk" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="spk" d="M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>
+              </button>
+              <button class="icon-btn" id="favBtn" aria-label="收藏单词">
+                <svg viewBox="0 0 24 24"><path class="star" d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>
+              </button>
+            </div>
+            <div class="word" id="cardWord">—</div>
+            <div class="phon" id="cardPhon"></div>
+            <div class="flip-hint">先在心里想一想它的意思，再翻卡核对</div>
+            <button class="flip-btn" id="flipBtn">显示释义</button>
+          </div>
+          <div class="face back">
+            <div class="word" id="cardWordBack">—</div>
+            <div class="phon" id="cardPhonBack"></div>
+            <div class="defs" id="cardDefs"></div>
+          </div>
+        </div>
+      </div>
+      <div class="grades">
+        <button class="g-forgot" id="gradeForgot" disabled>忘了<small>稍后马上再出现</small></button>
+        <button class="g-vague" id="gradeVague" disabled>模糊<small>隔几个词再复习</small></button>
+        <button class="g-know" id="gradeKnow" disabled>认识<small>过关，进入下一个</small></button>
+      </div>
+      <p class="kbd-hint">电脑端快捷键：空格翻卡 · 1 忘了 · 2 模糊 · 3 认识</p>
+    </div>
+    <div id="studyDone" hidden></div>
+  </section>
+
+  <!-- ===== 自测 ===== -->
+  <section class="view" id="view-quiz">
+    <div class="panel" id="quizPanel"></div>
+  </section>
+
+  <!-- ===== 错词本 ===== -->
+  <section class="view" id="view-wrong">
+    <div class="list-head">
+      <div>
+        <h2>错词本</h2>
+        <p>自评「忘了 / 模糊」和自测答错的词会自动收进来，复习答对后移出。</p>
+      </div>
+      <button class="btn primary" id="reviewWrongBtn">复习错词</button>
+    </div>
+    <div id="wrongList"></div>
+  </section>
+
+  <!-- ===== 搜索 ===== -->
+  <section class="view" id="view-search">
+    <div class="search-box">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+      <input id="searchInput" type="search" placeholder="搜英文单词，或中文释义，如：环境 / environment" aria-label="搜索单词" autocomplete="off" />
+    </div>
+    <div class="chips">
+      <button id="chipAll" class="active">全部词库</button>
+      <button id="chipFav">仅看收藏</button>
+    </div>
+    <p class="result-count" id="resultCount"></p>
+    <div class="word-list" id="searchList"></div>
+  </section>
+
+  <footer>
+    体验版内置词库为节选（360 个大学英语核心词），完整版共 6357 词。<br/>
+    体验版无需注册登录，打开即可学习；学习进度、错词与打卡记录保存在本机浏览器中，刷新或重新打开后自动恢复。
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* 词库节选：[单词, 英式音标, 美式音标, [释义行...]]，取自完整版 6357 词核心词库 */
+var WORDS = [["welcome", "ˈwelkəm", "ˈwɛlkəm", ["vt. 欢迎，乐于接受", "adj. 受欢迎的，令人愉悦的，表示感谢的"]], ["living", "ˈlɪvɪŋ", "ˈlɪvɪŋ", ["adj. 活（着）的，现存的，在使用中的", "n. 生计，生活方式，生存之道"]], ["food", "fu:d", "fud", ["n. 食物，食品，粮食"]], ["perhaps", "pəˈhæps", "pərˈhæps", ["adv. 或许，（表示不确定）也许，（用于粗略的估计）或许", "n. 假定，猜想，未定之事"]], ["seem", "si:m", "sim", ["v. 好像，仿佛，似乎"]], ["dream", "dri:m", "drim", ["vi. 梦想，做梦，梦见", "vt. & vi.做梦，向往"]], ["class", "klɑ:s", "klæs", ["n. 班，等级，阶级", "vt. 把…归入某等级，把…看作（或分类、归类），把…编入某一班级"]], ["rather", "ˈrɑ:ðə(r)", "ˈræðər", ["adv. 稍微，有点，相当", "int. 当然啦，怎么不"]], ["state", "steɪt", "stet", ["n. 国家，州，状况", "vt. 规定，陈述，声明"]], ["secret", "ˈsi:krət", "'sikrət", ["n. 秘密，机密，秘诀", "adj. 秘密的，机密的，神秘的"]], ["somewhere", "ˈsʌmweə(r)", "ˈsʌmwer", ["adv. 某处，在某处，在某处"]], ["future", "ˈfju:tʃə(r)", "ˈfjutʃɚ", ["adj. 将来的，未来的，将来时的", "n. 前途，未婚妻，期货"]], ["count", "kaʊnt", "kaʊnt", ["n. 总数，数数，罪状", "v. 数数，计算总数，把…算入"]], ["christ", "kraɪst", "kraɪst", ["n. 基督，救世主", "int. 〈俚〉哎呀"]], ["club", "klʌb", "klʌb", ["n. 俱乐部，会所，社团", "vt. 联合，募集，用棍棒打"]], ["train", "treɪn", "tren", ["n. 火车，行列，一系列相关的事情", "v. 训练，教育，培养"]], ["fool", "fu:l", "ful", ["n. 愚人，傻瓜，受骗者", "vt. 愚弄，欺骗，浪费"]], ["thousand", "ˈθaʊznd", "ˈθaʊzənd", ["n. 一千，数千，许许多多", "adj. 一千的，一千个的，成千的"]], ["service", "ˈsɜ:vɪs", "ˈsɜrvɪs", ["n. 服务，服侍，服务业", "vt. 检修，维修，向…提供服务"]], ["during", "ˈdjʊərɪŋ", "ˈdʊrɪŋ", ["prep. 在…的时候，在…期间，当…之时"]], ["ground", "graʊnd", "ɡraʊnd", ["n. 地面，土地，基础", "vi. 搁浅，停飞，着陆"]], ["join", "dʒɔɪn", "dʒɔɪn", ["vt. & vi.连接，联结，加入", "vt. 结合，参与，上（火车、飞机等）"]], ["marriage", "ˈmærɪdʒ", "ˈmærɪdʒ", ["n. 结婚，婚姻生活，密切结合"]], ["drunk", "drʌŋk", "drʌŋk", ["adj. 醉的，陶醉的，沉醉", "n. 醉汉，酒鬼，酗酒者"]], ["smile", "smaɪl", "smaɪl", ["n. 微笑，笑容", "vt. 以微笑表示，以微笑完成"]], ["partner", "ˈpɑ:tnə(r)", "ˈpɑrtnə(r)", ["n. 伙伴，同伙，同伴", "vt. 使合作，与…合伙"]], ["joke", "dʒəʊk", "dʒoʊk", ["n. 笑话，玩笑，笑柄", "vt. & vi.开玩笑，戏弄，闹着玩"]], ["truck", "trʌk", "trʌk", ["n. 货车，（铁路的）无盖货车，（行李）搬运车", "vt. 用卡车装运"]], ["laugh", "lɑ:f", "læf", ["vi. 笑，发笑，嘲笑", "vt. 以笑表示，以笑感动"]], ["jump", "dʒʌmp", "dʒʌmp", ["vt. 跳，跳过，快速移动", "vi. 暴涨，跳跃，猛增"]], ["nervous", "ˈnɜ:vəs", "ˈnɜrvəs", ["adj. 焦虑的，紧张不安的，神经质的"]], ["awful", "ˈɔ:fl", "ˈɔfəl", ["adj. 糟糕的，可怕的，非常的", "adv. 非常，极"]], ["twice", "twaɪs", "twaɪs", ["adv. 两次，两倍，两遍"]], ["plenty", "ˈplenti", "ˈplɛnti", ["n. 富裕，充裕", "adv. 大量，十分，很多"]], ["wild", "waɪld", "waɪld", ["adj. 野生的，野蛮的，狂热的", "n. 荒野，未开化的地方，偏远地区"]], ["press", "pres", "prɛs", ["vt. 压，按，逼迫", "vi. 压，逼迫，重压"]], ["arrest", "əˈrest", "əˈrɛst", ["vt. 逮捕，拘捕，止住", "vi. 心跳停止"]], ["shop", "ʃɒp", "ʃɑp", ["n. 商店，工厂，办事处", "vt. & vi.（到…）去买东西，逛商店"]], ["beach", "bi:tʃ", "bitʃ", ["n. 海滩，海滨，岸上的沙子和卵石", "vt. 将…拖上岸，将滑艇拖到小屋前面的岸边"]], ["price", "praɪs", "praɪs", ["n. 价格，价钱，代价", "vt. 标价，定价，问…的价格"]], ["accept", "əkˈsept", "ækˈsɛpt", ["vi. 承认，同意，承兑", "vt. 接受，承认，承担"]], ["study", "ˈstʌdi", "ˈstʌdi", ["n. 学习，研究，课题", "vi. 考虑，沉思，默想"]], ["treat", "tri:t", "trit", ["n. 款待，招待，乐事", "v. 对待，治疗，处理"]], ["coat", "kəʊt", "koʊt", ["n. 上衣，外套", "vt. 给…穿上上衣，盖上"]], ["madame", "'mædəm", "məˈdæm, ˈmædəm", ["n. （用于已婚妇女姓名前的尊称）太太，夫人，女士"]], ["escape", "ɪˈskeɪp", "ɪˈskep", ["v. 逃脱，逃离，躲过", "n. 逃走，逃跑工具或方法，野生种"]], ["apologize", "əˈpɒlədʒaɪz", "əˈpɑlədʒaɪz", ["vi. 道歉，认错，辩解"]], ["opinion", "əˈpɪnjən", "əˈpɪnjən", ["n. 意见，主张，评价"]], ["credit", "ˈkredɪt", "ˈkrɛdɪt", ["n. 信誉，信用，贷款", "vt. 相信，信任，归功于"]], ["crew", "kru:", "kru", ["n. 全体船员，全体乘务员，一群", "vt. 当（尤指船上的）工作人员，当（尤指船上的）工作人员"]], ["horrible", "ˈhɒrəbl", "ˈhɔrəbl", ["adj. 可怕的，极不友好的，极讨厌的"]], ["suspect", "səˈspekt", "səˈspɛkt", ["vt. 猜疑（是），怀疑，不信任", "n. 嫌疑犯"]], ["otherwise", "ˈʌðəwaɪz", "ˈʌðərwaɪz", ["adv. 否则，另外，别的方式", "adj. 别的，另外的，不同的"]], ["merry", "ˈmeri", "ˈmɛri", ["adj. 愉快的，快活的，有趣的", "n. 甜樱桃，梅里（姓氏）"]], ["bell", "bel", "bɛl", ["n. 钟，铃，钟声", "vt. 敲钟，系铃于，给…装上铃"]], ["attorney", "əˈtɜ:ni", "əˈtɜrni", ["n. 代理人，律师"]], ["shake", "ʃeɪk", "ʃek", ["vt. 动摇，摇头，使发抖", "vi. 摇（出），抖（掉），握手"]], ["throat", "θrəʊt", "θroʊt", ["n. 咽喉，颈前部，管颈", "vt. 用沙哑的声音或嗓音发音"]], ["bullet", "ˈbʊlɪt", "ˈbʊlɪt", ["n. 子弹，弹药，弹丸"]], ["sword", "sɔ:d", "sɔrd", ["n. 剑，刀，武力"]], ["powerful", "ˈpaʊəfl", "ˈpaʊərfl", ["adj. 强大的，权力大的，（药）有效地", "adv. 很，非常"]], ["yellow", "ˈjeləʊ", "ˈjeloʊ", ["adj. 黄色的，黄皮肤的，黄种人的", "vt. & vi.（使某物）变黄或发黄"]], ["onto", "ˈɒntə", "ˈɑnˌtu, -tə, ˈɔn-", ["prep. 到…之上，对…了解，映射到…上", "adj. 映射的，自身的，映成的"]], ["tall", "tɔ:l", "tɔl", ["adj. 身材高的，高大的，（数量）大的", "adv. 夸大地，趾高气扬地"]], ["male", "meɪl", "ˈmel", ["adj. 男性的，雄性的，有力的", "n. 男，雄性动物，雄性植物"]], ["prepare", "prɪˈpeə(r)", "prɪˈper", ["vt. 准备，预备（饭菜），配备", "vt. & vi.筹备，进行各项准备工作，做好思想准备"]], ["introduce", "ˌɪntrəˈdju:s", "ˈdus", ["vt. 提出，介绍，引进"]], ["jacket", "ˈdʒækɪt", "ˈdʒækɪt", ["n. 短上衣，夹克，土豆皮", "vt. 给…穿夹克，给…装护套，给…包上护封"]], ["toast", "təʊst", "toʊst", ["n. 干杯，烤面包，接受敬酒的人", "vt. & vi.向…祝酒，为…干杯"]], ["travel", "ˈtrævl", "ˈtrævəl", ["n. 旅行，进行，移动", "vi. 旅行，传送，前进"]], ["monday", "ˈmʌndeɪ", "ˈmʌndeɪ", ["n. 星期一，周一"]], ["ally", "ˈælaɪ", "'ælaɪ", ["n. 同盟国，同盟者，助手", "vt. &vi.（使）联盟，（使）同盟，（使）结盟"]], ["affair", "əˈfeə(r)", "əˈfer", ["n. 事情，事件，事务"]], ["surgery", "ˈsɜ:dʒəri", "ˈsɜrdʒəri", ["n. 外科学，外科手术，手术室"]], ["wide", "waɪd", "waɪd", ["adj. 宽的，普遍的，广阔的", "adv. 广泛地，充分地，广阔地"]], ["pity", "ˈpɪti", "ˈpɪti", ["n. 怜悯，同情，可惜的事", "vt. 对…表示怜悯，对…感到同情"]], ["period", "ˈpɪəriəd", "ˈpɪriəd", ["n. 时期，（一段）时间，学时", "adj. 具有某个时代特征的，（关于）过去某一特定历史时期的，（家具、服饰、建筑等）某一时代的"]], ["birth", "bɜ:θ", "bɜrθ", ["n. 出生，分娩，起源"]], ["painting", "ˈpeɪntɪŋ", "ˈpentɪŋ", ["n. 绘画，油画，上色", "v. 绘画（ paint的现在分词），涂色于"]], ["regret", "rɪˈgret", "rɪˈɡrɛt", ["vt. 后悔，悔恨，遗憾", "vi. 感到后悔，感到抱歉"]], ["desert", "ˈdezət", "ˈdezərt", ["n. 沙漠，荒地，应得的赏罚", "adj. 沙漠的，荒芜的，不毛的"]], ["bull", "bʊl", "bʊl", ["n. 公牛，股市看涨的人，力大如牛的人", "vt. 从事投机使（证券等）价格上涨，推，强迫"]], ["uniform", "ˈju:nɪfɔ:m", "ˈjunɪfɔrm", ["n. 制服，军服，通讯中用以代表字母 u 的词", "adj. （形状，性质等）一样的，规格一致的"]], ["tone", "təʊn", "toʊn", ["n. 声调，语调，色调", "vt. 使更健壮，定调，使变调子"]], ["century", "ˈsentʃəri", "ˈsɛntʃəri", ["n. 百年，一世纪，百个"]], ["easily", "ˈi:zəli", "ˈizəli", ["adv. 容易地，很可能，迅速地"]], ["drawing", "ˈdrɔ:ɪŋ", "ˈdrɔɪŋ", ["n. 绘画，制图，图画", "v. 绘画(draw的现在分词)，拖，拉"]], ["forty", "ˈfɔ:ti", "ˈfɔrti", ["n. 四十，四十几", "adj. 四十的"]], ["doll", "dɒl", "dɑl", ["n. （口技演员使用的）木偶，玩偶，纨绔子弟", "vt. 把…打扮漂亮"]], ["dozen", "ˈdʌzn", "ˈdʌzən", ["n. （一）打，十二个", "adj. 一打的"]], ["garbage", "ˈgɑ:bɪdʒ", "ˈgɑrbɪdʒ", ["n. 垃圾，脏东西，丢弃的食物"]], ["duck", "dʌk", "dʌk", ["n. 鸭子，野鸭，鸭肉", "vt. & vi.躲避，回避，潜入"]], ["china", "ˈtʃaɪnə", "ˈtʃaɪnə", ["n. 瓷器，瓷餐具，杯、盘、碟等的总称"]], ["authority", "ɔ:ˈθɒrəti", "əˈθɔrəti", ["n. 权威，权力，学术权威"]], ["victory", "ˈvɪktəri", "ˈvɪktəri", ["n. 胜利，克服，成功"]], ["supper", "ˈsʌpə(r)", "ˈsʌpɚ", ["n. 晚饭，晚餐，夜点心"]], ["fashion", "ˈfæʃn", "ˈfæʃən", ["n. 时尚，时装，时装领域", "vt. 制作，塑造，使适应"]], ["former", "ˈfɔ:mə(r)", "ˈfɔrmə(r)", ["adj. 以前的，从前的，在前的", "n. 模型，样板，构成者"]], ["capable", "ˈkeɪpəbl", "ˈkepəbəl", ["adj. 能干的，有才能的，有才华的", "n. 有才能的，能干的"]], ["wave", "weɪv", "wev", ["n. 波浪，波动，挥手", "vi. 摇摆，起伏"]], ["leading", "ˈli:dɪŋ", "ˈlidɪŋ", ["adj. 重要的，主要的，前列的", "n. 行距，铅框"]], ["possibility", "ˌpɒsəˈbɪləti", "ˌpɑsəˈbɪləti", ["n. 可能，可能性，希望"]], ["proceed", "prəˈsi:d", "proʊˈsid", ["vi. 进行，前进，（沿特定路线）行进", "n. 收入，获利"]], ["downtown", "ˌdaʊnˈtaʊn", "ˈdaʊnˌtaʊn", ["n. 市中心区，（市中）商业区", "adj. 商业区的，闹市区的"]], ["assure", "əˈʃʊə(r)", "əˈʃʊr", ["vt. 向…保证，使…确信，给…保险"]], ["sandwich", "ˈsænwɪtʃ", "ˈsændwɪtʃ, ˈsæn-", ["n. 三明治，夹心面包，状似三明治的东西", "vt. 把…夹在…之间，把…做成三明治"]], ["reputation", "ˌrepjuˈteɪʃn", "ˌrɛpjəˈteʃən", ["n. 名气，名声，好名声"]], ["threat", "θret", "θrɛt", ["n. 威胁，恐吓，凶兆"]], ["article", "ˈɑ:tɪkl", "ˈɑrtɪkl", ["n. （报章杂志中的）文章，论文，条款", "vt. 使受协议条款的约束，以协议（或契约）约束，订约将…收为学徒（或徒弟）"]], ["mental", "ˈmentl", "ˈmɛntl", ["adj. 内心的，精神的，思想的", "n. 精神病患者"]], ["failure", "ˈfeɪljə(r)", "'feɪljər", ["n. 失败，不及格，缺乏"]], ["surface", "ˈsɜ:fɪs", "ˈsɜrfɪs", ["n. 表面，外观，外表", "vi. 浮出水面，在表面工作，显露"]], ["challenge", "ˈtʃæləndʒ", "ˈtʃæləndʒ", ["n. 挑战，盘问，质疑", "vt. 质疑，向…挑战"]], ["opposite", "ˈɒpəzɪt", "ˈɑpəzət", ["adj. 相对的，对面的，对立的", "prep. （表示位置）在…的对面，（顶、边等）对的，与…在一排"]], ["satisfied", "ˈsætɪsfaɪd", "ˈsætɪsˌfaɪd", ["adj. 满意的，满足的，清偿过的", "v. 使满意( satisfy的过去式和过去分词)"]], ["flag", "flæg", "flæɡ", ["n. 旗，旗帜，信号旗", "vt. 标示"]], ["knee", "ni:", "ni", ["n. 膝，膝盖", "vt. 用膝盖碰"]], ["virus", "ˈvaɪrəs", "ˈvaɪrəs", ["n. 病毒，病毒性疾病，毒素"]], ["collection", "kəˈlekʃn", "kəˈlɛkʃən", ["n. 收集，采集，征收"]], ["wednesday", "ˈwenzdeɪ", "ˈwɛnzdi, -ˌde", ["n. 星期三"]], ["provide", "prəˈvaɪd", "prəˈvaɪd", ["vt. & vi.提供，供给，供应", "vt. 规定，提供(+for)，装备"]], ["lion", "ˈlaɪən", "ˈlaɪən", ["n. 狮子，名人，狮子（星）座"]], ["noble", "ˈnəʊbl", "ˈnoʊbl", ["adj. 高尚的，贵族的，外表庄严和庄重的", "n. 尊贵的人，旧时在英国使用的金币"]], ["assignment", "əˈsaɪnmənt", "əˈsaɪnmənt", ["n. 分给，分配，任务"]], ["clue", "klu:", "klu", ["n. 线索，提示，（帮助警方破案的）线索", "vt. 为…提供最新情况（消息等）"]], ["liquor", "ˈlɪkə(r)", "ˈlɪkɚ", ["n. 酒，烈性酒，含酒精饮料", "vt. 浸泡，喝酒"]], ["furniture", "ˈfɜ:nɪtʃə(r)", "ˈfɜrnɪtʃə(r)", ["n. 家具，设备，附属品"]], ["salad", "ˈsæləd", "ˈsæləd", ["n. 色拉"]], ["cattle", "ˈkætl", "ˈkætl", ["n. （总称）牛，牲口，畜生"]], ["dealer", "ˈdi:lə(r)", "ˈdilɚ", ["n. 商人，发牌人，庄家"]], ["commercial", "kəˈmɜ:ʃl", "kəˈmɜrʃl", ["adj. 商业的，贸易的，营利的", "n. （电台或电视播放的）广告"]], ["religion", "rɪˈlɪdʒən", "rɪˈlɪdʒən", ["n. 宗教，支配自己生活的大事，教派"]], ["revolution", "ˌrevəˈlu:ʃn", "ˌrɛvəˈluʃən", ["n. 革命，彻底改变，旋转"]], ["excitement", "ɪkˈsaɪtmənt", "ɪkˈsaɪtmənt", ["n. 兴奋，激动，令人兴奋的事"]], ["capital", "ˈkæpɪtl", "ˈkæpɪtl", ["n. 首都，资本，资源", "adj. 极好的，死刑的，资本的"]], ["breast", "brest", "brɛst", ["n. 乳房，乳腺，胸脯", "vt. 升高，攀登，坚毅地面对"]], ["satellite", "ˈsætəlaɪt", "ˈsætlˌaɪt", ["n. 卫星，人造卫星，卫星国", "v. 通过通讯卫星播送"]], ["sauce", "sɔ:s", "sɔs", ["n. 调味汁，酱汁，〈非〉莽撞无礼", "vt. 调味或加沙司于…，给…增加趣味或风味，〈非〉对…无礼"]], ["foul", "faʊl", "faʊl", ["adj. 违反规则的，犯规的，邪恶的", "vt. & vi.纠缠，纠结，违反规则的"]], ["badge", "bædʒ", "bædʒ", ["n. 徽章，像章，奖章", "vt. 以…为标志，使佩带像章（或徽章、标记），给予…标记（或徽号）"]], ["spin", "spɪn", "spɪn", ["vi. 纺纱，吐（丝），作（茧）", "vt. 纺（线），吐丝，将…抽成丝"]], ["intelligent", "ɪnˈtelɪdʒənt", "ɪnˈtɛlədʒənt", ["adj. 聪明的，理解力强的，有智力的"]], ["horror", "ˈhɒrə(r)", "ˈhɔrə(r)", ["n. 恐怖，可怕的事物，嫌恶"]], ["liver", "ˈlɪvə(r)", "ˈlɪvɚ", ["n. 肝脏，（食用）肝，深赤褐色", "adj. 肝味的，深赤褐色的"]], ["recording", "rɪˈkɔ:dɪŋ", "rɪˈkɔrdɪŋ", ["n. 记录，录音，唱片", "adj. 记录的，录音的，录影的"]], ["towel", "ˈtaʊəl", "ˈtaʊəl", ["n. 毛巾，手巾，纸巾", "vt. 用毛巾擦"]], ["muscle", "ˈmʌsl", "ˈmʌsəl", ["n. 肌肉，力量，权威", "vt. 硬挤，使劲搬动"]], ["resist", "rɪˈzɪst", "rɪˈzɪst", ["v. 抵抗，抗拒，忍耐", "n. 防染剂，防腐剂"]], ["facility", "fəˈsɪləti", "fəˈsɪləti", ["n. 设备，容易，能力"]], ["drill", "drɪl", "drɪl", ["n. 操练，钻头，军事训练", "vt. & vi.钻（孔），打（眼），操练"]], ["marvelous", "'mɑ:vɪləs", "ˈmɑrvələs", ["adj. 引起惊异的，不可思议的，非凡的"]], ["tennis", "ˈtenɪs", "'tenɪs", ["n. 网球（运动）"]], ["temporary", "ˈtemprəri", "ˈtempəreri", ["adj. 临时的，暂时的，短暂的", "n. 临时工，临时雇员"]], ["faint", "feɪnt", "fent", ["adj. 微弱的，模糊的，软弱的", "vi. 头晕，昏过去，渐渐不明"]], ["neat", "ni:t", "nit", ["adj. 整洁的，干净的，灵巧的"]], ["lamb", "læm", "læm", ["n. 羔羊，小羊，羔羊肉", "vi. 生小羊，产羊羔"]], ["hawk", "hɔ:k", "hɔk", ["n. 霍克，鹰，鹰派人物", "vt. 通过叫卖主动兜售（货物），清除嗓子中的（痰）"]], ["shelter", "ˈʃeltə(r)", "ˈʃɛltɚ", ["n. 居所，避难所，（无家可归者或受虐待者的）收容所", "vt. 掩蔽，庇护，保护"]], ["production", "prəˈdʌkʃn", "prəˈdʌkʃən, pro-", ["n. 生产，制作，产品"]], ["needle", "ˈni:dl", "ˈnidl", ["n. 针，针状物，刺激性言行", "vt. 用针缝，刺，刺激"]], ["spider", "ˈspaɪdə(r)", "ˈspaɪdɚ", ["n. 蜘蛛，星形轮，十字叉"]], ["producer", "prəˈdju:sə(r)", "prəˈdusə(r)", ["n. 生产者，制造者，制片人"]], ["cease", "si:s", "sis", ["vt. 停止，终止，结束", "vi. 终止，停止，永不停止的过程"]], ["robot", "ˈrəʊbɒt", "ˈroʊbɑt", ["n. 机器人，遥控装置，自动机"]], ["various", "ˈveəriəs", "ˈveriəs", ["adj. 各种各样的，多方面的，许多的"]], ["helpful", "ˈhelpfl", "ˈhɛlpfəl", ["adj. 给予帮助的，有益的，愿意帮忙的"]], ["sorrow", "ˈsɒrəʊ", "ˈsɑroʊ", ["n. 悲痛，悔恨，惋惜", "vt. & vi.悲痛，遗憾"]], ["heal", "hi:l", "hil", ["vt. 恢复健康的状态，使恢复正常，使（某人）精神恢复健康", "vi. 变得完整和健全"]], ["previous", "ˈpri:viəs", "ˈpriviəs", ["adj. 先前的，以前的，过早的", "adv. 在先，在…以前"]], ["scientific", "ˌsaɪənˈtɪfɪk", "ˌsaɪənˈtɪfɪk", ["adj. 科学的，有系统的，应用科学的"]], ["blank", "blæŋk", "blæŋk", ["adj. 空白的，空的，无信息的", "n. 空的空间或地点，填空处，空白表格"]], ["engineer", "ˌendʒɪˈnɪə(r)", "ˌendʒɪˈnɪr", ["n. 工程师，技师，（轮船的）机师", "vt. 设计，策划，安排或处理"]], ["necessarily", "ˌnesəˈserəli", "ˌnɛsɪˈsɛrəli, -ˈsɛr-", ["adv. 必要地，必需地，必定地"]], ["abuse", "əˈbju:s", "əˈbjuz", ["n. 滥用，恶习，侮辱", "vt. 滥用，虐待，辱骂"]], ["sympathy", "ˈsɪmpəθi", "ˈsɪmpəθi", ["n. 意气相投，同感，同情"]], ["random", "ˈrændəm", "ˈrændəm", ["adj. 任意的，随机的，胡乱的", "n. 随意，偶然的行动"]], ["succeed", "səkˈsi:d", "səkˈsid", ["vi. 成功，继承", "vt. 继承，继任，继位"]], ["poet", "ˈpəʊɪt", "ˈpoʊət", ["n. 诗人，空想家，古典芭蕾舞大师"]], ["envelope", "ˈenvələʊp", "ˈenvəloʊp", ["n. 信封，封皮，壳层"]], ["difficulty", "ˈdɪfɪkəlti", "ˈdɪfɪˌkʌlti, -kəl-", ["n. 困难，麻烦，难事"]], ["deed", "di:d", "did", ["n. 行为，行动，契约", "v. 立契转让"]], ["passage", "ˈpæsɪdʒ", "ˈpæsɪdʒ", ["n. （文章的）一段，经过，通路"]], ["sunset", "ˈsʌnset", "ˈsʌnˌsɛt", ["n. 日落（时），薄暮，晚霞", "adj. 定期废止的"]], ["mortal", "ˈmɔ:tl", "ˈmɔrtl", ["adj. 致命的，不共戴天的，终有一死的", "n. 凡人，人类"]], ["bachelor", "ˈbætʃələ(r)", "ˈbætʃəlɚ, ˈbætʃlɚ", ["n. 学士，单身汉，尚未交配的幼雄兽"]], ["deadly", "ˈdedli", "ˈdɛdli", ["adj. 极端的，非常的，致命的", "adv. 极其，非常，死了一样地"]], ["moreover", "mɔ:rˈəʊvə(r)", "mɔrˈoʊvər", ["adv. 再者，此外，而且"]], ["flush", "flʌʃ", "flʌʃ", ["vi. 脸红，呈红色，奔流", "adj. 满面红光的，富足的，丰富的"]], ["depend", "dɪˈpend", "dɪˈpɛnd", ["vi. 依靠，依赖，信赖"]], ["dock", "dɒk", "dɑk", ["n. 码头，被告席，草本植物", "vt. & vi.（使）船停靠码头，剪短（尾巴等），削减"]], ["scan", "skæn", "skæn", ["vt. 扫描，细看，细查", "n. 扫描，浏览，审视"]], ["chaos", "ˈkeɪɒs", "ˈkeɪɑs", ["n. 混乱，紊乱，（天地未出现的）浑沌世界"]], ["explode", "ɪkˈspləʊd", "ɪkˈsploʊd", ["vi. 爆发，发怒，激增", "vt. （使）爆炸，突然（发出巨响，活跃起来"]], ["volunteer", "ˌvɒlənˈtɪə(r)", "ˌvɑlənˈtɪr", ["n. 志愿者，志愿兵，义勇军", "adj. 自愿的，志愿的"]], ["genuine", "ˈdʒenjuɪn", "ˈdʒɛnjuɪn", ["adj. 真正的，坦率的，真诚的"]], ["fortunate", "ˈfɔ:tʃənət", "ˈfɔrtʃənət", ["adj. 侥幸的，幸运的，带来幸运的", "n. 有好运的人"]], ["abandon", "əˈbændən", "əˈbændən", ["vt. 放弃，抛弃，离弃", "n. 放任，放纵，完全屈从于压制"]], ["fluid", "ˈflu:ɪd", "ˈfluɪd", ["n. 液体，流体", "adj. 流体的，流动的，流体的"]], ["certificate", "səˈtɪfɪkət", "sərˈtɪfɪkət", ["n. 证明书，文凭，结业证书", "vt. 发给证明书，用证书证明（或认可）"]], ["gravity", "ˈgrævəti", "ˈɡrævɪti", ["n. 重力，万有引力，地心引力"]], ["tournament", "ˈtʊənəmənt", "ˈtʊrnəmənt", ["n. 锦标赛，联赛，中世纪的骑士比武"]], ["harsh", "hɑ:ʃ", "hɑrʃ", ["adj. 粗糙的，刺耳的，严厉的"]], ["journal", "ˈdʒɜ:nl", "ˈdʒɜrnl", ["n. 日报，日志，日记"]], ["sock", "sɒk", "sɑk", ["n. 短袜，（尤指用拳头）猛击，重击", "vt. 重击，给…穿袜"]], ["infection", "ɪnˈfekʃn", "ɪnˈfɛkʃən", ["n. 传染，感染，传染病"]], ["sensible", "ˈsensəbl", "ˈsɛnsəbəl", ["adj. 明智的，合乎情理的，通情达理的", "n. 可感觉到的东西，敏感的人"]], ["volume", "ˈvɒlju:m", "ˈvɑljum", ["n. 量，大量，体积", "adj. 大量的"]], ["electrical", "ɪˈlektrɪkl", "ɪˈlektrɪkl", ["adj. 用电的，与电有关的，电学的"]], ["elbow", "ˈelbəʊ", "ˈelboʊ", ["n. 肘部，弯头，扶手", "vt. 用肘推挤（另一人或另一些人），用手肘推开"]], ["cabinet", "ˈkæbɪnət", "ˈkæbənɪt", ["n. 内阁，柜橱，（有特殊用途的）小房间", "adj. 内阁的，秘密的，通常陈列于柜橱内的"]], ["tuck", "tʌk", "tʌk", ["vt. 吃，喝，折叠（衣服的）褶", "n. 鼓声，喇叭声，活力"]], ["notion", "ˈnəʊʃn", "ˈnoʊʃn", ["n. 概念，观念，意见"]], ["wealth", "welθ", "wɛlθ", ["n. 财产，财富，富豪（阶级）"]], ["lest", "lest", "lɛst", ["conj. 唯恐，以免，惟恐"]], ["pursuit", "pəˈsju:t", "pərˈsut", ["n. 追赶，工作"]], ["formula", "ˈfɔ:mjələ", "ˈfɔrmjələ", ["n. 公式，准则，客套话"]], ["legitimate", "lɪˈdʒɪtɪmət", "ləˈdʒɪtəmɪt", ["adj. 合法的，合理的，正规的", "vt. 使合法，给予合法的地位，通过法律手段给（私生子）以合法地位"]], ["receipt", "rɪˈsi:t", "rɪˈsit", ["n. 收据，发票，收入", "vt. 开收据，给…开收据，承认收到"]], ["mist", "mɪst", "mɪst", ["n. 薄雾，视线模糊不清，液体喷雾", "vt. （使）蒙上薄雾，（使）模糊"]], ["artillery", "ɑ:ˈtɪləri", "ɑrˈtɪləri", ["n. 炮，大炮，炮兵部队"]], ["eighteen", "ˌeɪˈti:n", "eˈtin", ["num. 十八，十八个", "n. 十八岁，十八的记号，十九世纪"]], ["sole", "səʊl", "soʊl", ["adj. 单独的，惟一的，专有的", "n. 鞋底，有…底的 -soled，脚底"]], ["prescription", "prɪˈskrɪpʃn", "prɪˈskrɪpʃən", ["n. 药方，处方，处方药"]], ["rely", "rɪˈlaɪ", "rɪˈlaɪ", ["vi. 依靠，倚赖，仗恃"]], ["sincere", "sɪnˈsɪə(r)", "sɪnˈsɪr", ["adj. 真诚的，诚挚的，〈古〉纯粹的"]], ["inspiration", "ˌɪnspəˈreɪʃn", "ˌɪnspəˈreʃən", ["n. 灵感，鼓舞人心的人或事，启发灵感的人（或事物）"]], ["panel", "ˈpænl", "ˈpænəl", ["n. 镶板，面，（门、墙等上面的）嵌板", "vt. 选定（陪审团），把…分格，在…上置鞍垫"]], ["plea", "pli:", "pli", ["n. 恳求，请求，（被告或被告律师的）抗辩"]], ["flee", "fli:", "fli", ["vi. 逃走，逃掉，消失", "vt. 逃离，逃避"]], ["confidential", "ˌkɒnfɪˈdenʃl", "ˌkɑnfɪˈdenʃl", ["adj. 秘密的，机密的，表示信任的"]], ["troop", "tru:p", "trup", ["n. 军队，一群，骑兵连", "vi. 成群结队地走，群集，结队"]], ["sting", "stɪŋ", "stɪŋ", ["vt. 叮，螫，刺痛", "vi. 感到剧痛，刺，叮"]], ["promising", "ˈprɒmɪsɪŋ", "ˈprɑmɪsɪŋ", ["adj. 有前途的，有希望的，光明"]], ["luxury", "ˈlʌkʃəri", "ˈlʌɡʒəri, ˈlʌkʃə-", ["n. 奢侈，豪华，奢侈品", "adj. 奢华的，豪华的"]], ["entertain", "ˌentəˈteɪn", "ˌentərˈteɪn", ["vt. 热情款待，使有兴趣，抱着", "vi. 热情款待"]], ["interior", "ɪnˈtɪəriə(r)", "ɪnˈtɪriə(r)", ["n. 内部，内地，内政", "adj. 内部的，内地的，国内的"]], ["negotiate", "nɪˈgəʊʃieɪt", "nɪˈgoʊʃieɪt", ["vi. 谈判，协商，交涉", "vt. 谈判达成，成功越过，议价出售"]], ["chimney", "ˈtʃɪmni", "ˈtʃɪmni", ["n. 烟囱，玻璃灯罩，烟囱状东西"]], ["sophisticated", "səˈfɪstɪkeɪtɪd", "səˈfɪstɪˌketɪd", ["adj. 复杂的，精致的，富有经验的", "v. 使变得世故，使迷惑，篡改(sophisticate的过去分词形式)"]], ["latter", "ˈlætə(r)", "ˈlætɚ", ["adj. 后者的，末了的，较后的"]], ["comb", "kəʊm", "koʊm", ["n. 梳子，梳棉机，鸡冠状的东西", "vt. 梳理，彻底搜查"]], ["hike", "haɪk", "haɪk", ["n. 徒步旅行，远足，提高", "vi. 徒步旅行，上升"]], ["beware", "bɪˈweə(r)", "bɪˈwer", ["v. 当心，提防"]], ["accuse", "əˈkju:z", "əˈkjuz", ["v. 指责，谴责，指控"]], ["sour", "ˈsaʊə(r)", "saʊr", ["adj. 有酸味的，敌对的，坏脾气的", "vi. 变酸，变馊，发酵"]], ["gasoline", "ˈgæsəli:n", "ˈɡæsəˌlin, ˌɡæsəˈlin", ["n. 汽油"]], ["explore", "ɪkˈsplɔ:(r)", "ɪkˈsplɔr", ["vi. 勘查，探测，勘探", "vt. 探索，探究，仔细查看"]], ["accountant", "əˈkaʊntənt", "əˈkaʊntənt", ["n. 会计人员，会计师"]], ["resume", "rɪ'zju:m", "rɪ'zjum", ["v. 重新开始，继续，恢复职位"]], ["lively", "ˈlaɪvli", "ˈlaɪvli", ["adj. 充满活力的，活泼的，充满趣味的", "adv. 轻快地：轻快地，富有活力地，轻快地跳起"]], ["region", "ˈri:dʒən", "ˈridʒən", ["n. 地区，地域，地带"]], ["text", "tekst", "tɛkst", ["n. 文本，原文，课文", "v. 发短信"]], ["labour", "'leɪbə(r)", "ˈlebɚ", ["n. 劳动，劳工，分娩", "vi. 劳动，努力，艰难行进"]], ["fireplace", "ˈfaɪəpleɪs", "ˈfaɪərpleɪs", ["n. 壁炉"]], ["adjust", "əˈdʒʌst", "əˈdʒʌst", ["vt. & vi.（改变…以）适应，调整，校正"]], ["naval", "ˈneɪvl", "ˈnevəl", ["adj. （有）海军的，军舰的，船的"]], ["cloak", "kləʊk", "kloʊk", ["n. 披风，斗篷，外套", "vt. 遮盖，掩盖，用外衣遮蔽"]], ["cafeteria", "ˌkæfəˈtɪəriə", "ˌkæfəˈtɪriə", ["n. 食堂，自助餐厅"]], ["torch", "tɔ:tʃ", "tɔrtʃ", ["n. 火把，火炬，手电筒", "vt. & vi.放火烧，纵火烧（建筑物或汽车）"]], ["recognition", "ˌrekəgˈnɪʃn", "ˌrɛkəɡˈnɪʃən", ["n. 认识，识别，承认"]], ["perish", "ˈperɪʃ", "ˈpɛrɪʃ", ["vi. 死亡，丧生，毁灭", "vt. 使麻木，使毁坏"]], ["establishment", "ɪˈstæblɪʃmənt", "ɪˈstæblɪʃmənt", ["n. 企业，建立，（通常反对变革的）当权派"]], ["extension", "ɪkˈstenʃn", "ɪkˈstɛnʃən", ["n. 伸展，扩大，延长"]], ["finance", "ˈfaɪnæns", "fəˈnæns, faɪ-, ˈfaɪˌnæns", ["n. 财政，金融，财源", "vt. 为…供给资金，从事金融活动，赊货给…"]], ["preparation", "ˌprepəˈreɪʃn", "ˌprɛpəˈreʃən", ["n. 准备，预备，准备工作"]], ["misfortune", "ˌmɪsˈfɔ:tʃu:n", "ˌmɪsˈfɔrtʃun", ["n. 不幸，厄运，不幸的事"]], ["efficient", "ɪˈfɪʃnt", "ɪˈfɪʃənt", ["adj. 有效率的，（直接）生效的，能干的"]], ["overwhelming", "ˌəʊvəˈwelmɪŋ", "ˌoʊvərˈwelmɪŋ", ["adj. 势不可挡的，压倒一切的，巨大的"]], ["juvenile", "ˈdʒu:vənaɪl", "ˈdʒuvənl", ["adj. 少年的，幼稚的，年少无知的", "n. 青少年，扮演少年角色的演员，少年读物"]], ["thorough", "ˈθʌrə", "ˈθɜroʊ", ["adj. 彻底的，全面的，充分的", "prep. 〈古〉同“through”"]], ["curve", "kɜ:v", "kɜrv", ["n. 弧线，曲线，曲线状物", "vt. 使弯曲，使成曲线，使成弧形"]], ["cunning", "ˈkʌnɪŋ", "ˈkʌnɪŋ", ["adj. 狡猾的，奸诈的，灵巧的", "n. 狡猾，诡诈，狡黠"]], ["substitute", "ˈsʌbstɪtju:t", "ˈsʌbstɪtut", ["vt. & vi.代替，替换，代用", "n. 代替者，替补（运动员），替代物"]], ["violin", "ˌvaɪəˈlɪn", "ˌvaɪəˈlɪn", ["n. 小提琴，小提琴手"]], ["evident", "ˈevɪdənt", "ˈɛvɪdənt", ["adj. 明显的，明白的，昭著"]], ["decade", "ˈdekeɪd", "ˈdɛkˌed, dɛˈked", ["n. 十年，十年间，十个一组"]], ["morality", "məˈræləti", "məˈrælɪti, mɔ-", ["n. 道德，道德准则，品德高尚的行为"]], ["stroll", "strəʊl", "stroʊl", ["n. 闲逛，漫步", "vi. 散步，奔波"]], ["selection", "sɪˈlekʃn", "sɪˈlɛkʃən", ["n. 选择，被选中者，可供选择的事物"]], ["republican", "rɪˈpʌblɪkən", "rɪˈpʌblɪkən", ["adj. 共和国的，共和政体的，共和主义的", "n. 拥护共和政体者，共和主义者，共和党的"]], ["dimension", "daɪˈmenʃn", "dɪˈmɛnʃən, daɪ-", ["n. 尺寸，面积，范围", "adj. （石料，木材）切成特定尺寸的"]], ["realistic", "ˌri:əˈlɪstɪk", "ˌriəˈlɪstɪk", ["adj. 现实的，现实主义的，实在论（者）的"]], ["fling", "flɪŋ", "flɪŋ", ["vt. （尤指生气地）猛扔，急派，放肆地投入", "vt. & vi.猛扑，猛冲，急伸"]], ["whereas", "ˌweərˈæz", "ˌwerˈæz", ["conj. 鉴于，然而，反之", "n. “鉴于…”：正式文件的介绍性陈述，开场白，条件性陈述"]], ["summit", "ˈsʌmɪt", "ˈsʌmɪt", ["n. 顶点，高层会议，最高阶层", "adj. 最高级的，政府首脑的"]], ["classroom", "ˈklɑ:sru:m", "ˈklæsrum", ["n. 教室，课堂，教学活动"]], ["reduce", "rɪˈdju:s", "rɪˈdus", ["vt. 减少，缩小，使还原", "vi. 减少，节食，蒸发"]], ["suspension", "səˈspenʃn", "səˈspɛnʃən", ["n. 悬浮，暂停，悬架"]], ["seminar", "ˈsemɪnɑ:(r)", "ˈsɛməˌnɑr", ["n. 研讨班，讲习会，研讨小组"]], ["formidable", "ˈfɔ:mɪdəbl", "ˈfɔrmɪdəbl", ["adj. 可怕的，令人敬畏的，难以对付的"]], ["secondary", "ˈsekəndri", "ˈsekənderi", ["adj. 第二的，中等的，助手", "n. 副手，代理人，双星中较小较暗的一个"]], ["postcard", "ˈpəʊstkɑ:d", "ˈpoʊstkɑrd", ["n. 明信片"]], ["circulation", "ˌsɜ:kjəˈleɪʃn", "ˌsɜrkjəˈleɪʃn", ["n. 流通，传播，血液循环"]], ["wool", "wʊl", "wʊl", ["n. 羊毛，羊毛制品，（幼虫的）毛"]], ["carrot", "ˈkærət", "ˈkærət", ["n. 胡萝卜，〈非正式〉好处，回报"]], ["portable", "ˈpɔ:təbl", "ˈpɔrtəbl", ["adj. 手提的，轻便的", "n. 手提式打字机"]], ["enthusiastic", "ɪnˌθju:ziˈæstɪk", "ɪnˌθuziˈæstɪk", ["adj. 热心的，热情的，热烈的"]], ["judgement", "ˈdʒʌdʒmənt", "ˈdʒʌdʒmənt", ["n. 判断，鉴定，评价"]], ["climate", "ˈklaɪmət", "ˈklaɪmɪt", ["n. 气候，氛围，状况"]], ["historic", "hɪˈstɒrɪk", "hɪˈstɔrɪk", ["adj. 在历史上重要的，有历史影响的，历史的"]], ["tractor", "ˈtræktə(r)", "ˈtræktɚ", ["n. 拖拉机，牵引器"]], ["kindergarten", "ˈkɪndəgɑ:tn", "ˈkɪndərgɑrtn", ["n. 幼儿园，学前班"]], ["scenery", "ˈsi:nəri", "ˈsinəri", ["n. 风景，景色，舞台布景"]], ["currency", "ˈkʌrənsi", "ˈkɜrənsi", ["n. 货币，通用，流通"]], ["sovereign", "ˈsɒvrɪn", "ˈsɑvrən", ["n. 君主，最高统治者，独立国", "adj. 独立自主的，拥有最高统治权的，至高无上的"]], ["substantial", "səbˈstænʃl", "səbˈstænʃəl", ["adj. 大量的，结实的，牢固的", "n. 本质，重要材料"]], ["bowel", "ˈbaʊəl", "ˈbaʊəl, baʊl", ["n. 肠，内部，同情心"]], ["manuscript", "ˈmænjuskrɪpt", "ˈmænjəˌskrɪpt", ["n. 手稿，原稿，底稿", "adj. 手写的，手抄的"]], ["harness", "ˈhɑ:nɪs", "ˈhɑrnɪs", ["n. 马具，挽具，背带", "vt. 利用，给（马等）套轭具，控制"]], ["occupy", "ˈɒkjupaɪ", "ˈɑkjupaɪ", ["vt. 占领，使用，住在…"]], ["epidemic", "ˌepɪˈdemɪk", "ˌɛpɪˈdɛmɪk", ["n. 流行病，迅速的传播、生长或发展，风尚等的流行", "adj. 流行性的，极为盛行的"]], ["outrage", "ˈaʊtreɪdʒ", "ˈaʊtˌredʒ", ["n. 义愤，愤慨，暴行", "vt. 引起…的义愤，激怒，凌辱"]], ["spicy", "ˈspaɪsi", "ˈspaɪsi", ["adj. 辛辣的，加有香料的，香的"]], ["revolt", "rɪˈvəʊlt", "rɪˈvoʊlt", ["vt. （使）厌恶", "vi. 反叛，背叛，厌恶"]], ["southeast", "ˌsaʊθ'i:st", "saʊθˈist, saʊˈist", ["n. 东南，东南方，（美国）东南部", "adv. 在东南，从东南，向东南"]], ["institute", "ˈɪnstɪtju:t", "ˈɪnstɪtut", ["vt. 建立，制定，开始", "n. 协会，学会，学院"]], ["diabetes", "ˌdaɪəˈbi:ti:z", "ˌdaɪəˈbitɪs, -tiz", ["n. 糖尿病，多尿症，中消"]], ["attendant", "əˈtendənt", "əˈtɛndənt", ["n. 服务人员，侍者，随从", "adj. 伴随的，随之而产生的，出席的"]], ["whichever", "wɪtʃˈevə(r)", "hwɪtʃˈɛvɚ, wɪtʃ-", ["pron. 任何一个，无论哪个，究竟哪一个", "adj. 究竟哪个，无论哪些，无论哪一个"]], ["condemn", "kənˈdem", "kənˈdɛm", ["vt. （通常因道义上的原因而）谴责，宣判，宣布…不能使用"]], ["tendency", "ˈtendənsi", "ˈtɛndənsi", ["n. 倾向，趋势，（话或作品等的）旨趣"]], ["radioactive", "ˌreɪdiəʊˈæktɪv", "ˌreɪdoʊˈæktɪv", ["adj. 放射性的"]], ["glamour", "ˈglæmə(r)", "ˈɡlæmɚ", ["n. 魅力，诱惑力，魔力", "v. 迷惑，迷住"]], ["roam", "rəʊm", "roʊm", ["vt. & vi.漫游，漫步", "n. 漫步，漫游"]], ["cube", "kju:b", "kjub", ["n. 立方形，立方体，立方", "vt. 求…的立方，把（食物）切成小方块，测定…的体积"]], ["restraint", "rɪˈstreɪnt", "rɪˈstrent", ["n. 抑制，克制，控制"]], ["rebellion", "rɪˈbeljən", "rɪˈbɛljən", ["n. 造反，叛乱，反抗"]], ["mainland", "ˈmeɪnlænd", "ˈmenˌlænd, -lənd", ["n. 大陆，本土", "adj. 大陆的，本土的"]], ["patriotic", "ˌpeɪtriˈɒtɪk", "ˌpeɪtriˈɑtɪk", ["adj. 爱国的，有爱国心的，爱国主义的"]], ["transmit", "trænsˈmɪt", "trænsˈmɪt, trænz-", ["vt. 传输，传送，传递", "vi. 发送信号"]], ["retain", "rɪˈteɪn", "rɪˈten", ["vt. 保持，留在心中，记住"]], ["environment", "ɪnˈvaɪrənmənt", "ɛnˈvaɪrənmənt, -ˈvaɪən-", ["n. 环境，外界，周围"]], ["society", "səˈsaɪəti", "səˈsaɪɪti", ["n. 社会，上流社会，社团", "adj. 上流社会的，社交界的"]], ["culture", "ˈkʌltʃə(r)", "ˈkʌltʃɚ", ["n. 文化，（微生物等的）培养，修养", "vt. 培植，培养"]], ["education", "ˌedʒuˈkeɪʃn", "ˌɛdʒəˈkeʃən", ["n. 教育，教育学，培养"]], ["development", "dɪˈveləpmənt", "dɪˈvɛləpmənt", ["n. 发展，进化，被发展的状态"]], ["available", "əˈveɪləbl", "əˈveləbəl", ["adj. 可获得的，有空的，可购得的"]], ["community", "kəˈmju:nəti", "kəˈmjunɪti", ["n. 社区，社会团体，共同体"]], ["technology", "tekˈnɒlədʒi", "tekˈnɑlədʒi", ["n. 科技（总称），工业技术，工艺学"]], ["government", "ˈgʌvənmənt", "ˈgʌvərnmənt", ["n. 政府，政体，治理的形式"]], ["experience", "ɪkˈspɪəriəns", "ɪkˈspɪriəns", ["n. 经验，体验，经历", "vt. 亲身参与，亲身经历，感受"]], ["knowledge", "ˈnɒlɪdʒ", "ˈnɑlɪdʒ", ["n. 了解，理解，知识（表示多方面的知识时有复数knowledges这一用法）"]], ["essential", "ɪˈsenʃl", "ɪˈsɛnʃəl", ["adj. 基本的，必要的，本质的", "n. 必需品，基本要素，必不可少的东西"]], ["important", "ɪmˈpɔ:tnt", "ɪmˈpɔrtnt", ["adj. 重要的，权威的，有势力的"]], ["different", "ˈdɪfrənt", "ˈdɪfrənt", ["adj. 不同的，各式各样的，个别的"]], ["possible", "ˈpɒsəbl", "ˈpɑsəbl", ["adj. 可能的，可接受的，合理的", "n. 可能性，潜在性，可能的人物"]], ["information", "ˌɪnfəˈmeɪʃn", "ˌɪnfərˈmeɪʃn", ["n. 信息，数据，通知"]], ["nature", "ˈneɪtʃə(r)", "ˈnetʃɚ", ["n. 自然，天性，天理"]], ["history", "ˈhɪstri", "ˈhɪstəri", ["n. 历史，历史学，发展史"]], ["language", "ˈlæŋgwɪdʒ", "ˈlæŋɡwɪdʒ", ["n. 语言，语言文字，表达能力"]], ["science", "ˈsaɪəns", "ˈsaɪəns", ["n. 科学，技术，知识"]], ["research", "rɪˈsɜ:tʃ", "rɪˈsɜrtʃ", ["n. 研究，追究，探讨", "vi. 做研究，探究，（从市场调研中）得出所预测的结果"]], ["problem", "ˈprɒbləm", "ˈprɑbləm", ["n. 问题，疑难问题，习题", "adj. 成问题的，难处理的，关于社会问题的"]], ["question", "ˈkwestʃən", "ˈkwɛstʃən", ["n. 问题，疑问，怀疑", "vt. 问（某人）问题，对（某事物）表示怀疑"]], ["student", "ˈstju:dnt", "ˈstudnt", ["n. 学生，大学生，研究者"]], ["teacher", "ˈti:tʃə(r)", "ˈtitʃɚ", ["n. 教师，教员，老师"]], ["family", "ˈfæməli", "ˈfæmli", ["n. 家庭，家族，孩子", "adj. 家庭的，一家所有的，属于家庭的"]], ["health", "helθ", "hɛlθ", ["n. 健康状况，卫生，保健"]], ["energy", "ˈenədʒi", "ˈenərdʒi", ["n. 能量，活力，精力"]], ["economy", "ɪˈkɒnəmi", "ɪˈkɑnəmi", ["n. 节约，经济，理财"]]];
+var BY_WORD = {};
+WORDS.forEach(function(w){ BY_WORD[w[0]] = w; });
+
+function shortMeaning(w){
+  var line = w[3][0] || "";
+  line = line.replace(/^[a-z]+\.\s*/,"").replace(/^&\s*/,"");
+  return line.split("，")[0].trim();
+}
+function shuffle(a){
+  a = a.slice();
+  for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t; }
+  return a;
+}
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+/* ---------- 状态（本次页面会话内） ---------- */
+var state = {
+  mode: "daily",          // daily | review
+  batch: 0,               // 第几组 20 词
+  queue: [],              // 待学队列（单词对象）
+  current: null,
+  flipped: false,
+  dailySet: {},           // 今日第 1 组单词集合（计入今日进度）
+  mastered: {},           // 已掌握（自评认识）
+  seen: {},               // 本次已学
+  wrong: {},              // word -> {w, reason: forgot|vague|quiz}
+  fav: {},                // word -> true
+  lastQuiz: null,
+  checkins: {},           // dateKey -> 1（打卡日期）
+  quiz: null
+};
+var GOAL = 20;
+var STORE_KEY = "vocab-experience-v1";
+function dateKey(d){
+  return d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate();
+}
+function loadState(){
+  try{
+    var raw = localStorage.getItem(STORE_KEY);
+    if(!raw) return;
+    var s = JSON.parse(raw);
+    (s.mastered||[]).forEach(function(k){ if(BY_WORD[k]) state.mastered[k]=1; });
+    (s.seen||[]).forEach(function(k){ if(BY_WORD[k]) state.seen[k]=1; });
+    (s.fav||[]).forEach(function(k){ if(BY_WORD[k]) state.fav[k]=1; });
+    Object.keys(s.wrong||{}).forEach(function(k){
+      if(BY_WORD[k]) state.wrong[k] = { w: BY_WORD[k], reason: s.wrong[k] };
+    });
+    if(typeof s.lastQuiz === "number") state.lastQuiz = s.lastQuiz;
+    (s.checkins||[]).forEach(function(k){ state.checkins[k]=1; });
+  }catch(e){}
+}
+function saveState(){
+  try{
+    var wrong = {};
+    Object.keys(state.wrong).forEach(function(k){ wrong[k] = state.wrong[k].reason; });
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      mastered: Object.keys(state.mastered),
+      seen: Object.keys(state.seen),
+      fav: Object.keys(state.fav),
+      wrong: wrong,
+      lastQuiz: state.lastQuiz,
+      checkins: Object.keys(state.checkins)
+    }));
+  }catch(e){}
+}
+function streakDays(){
+  var n = 0, d = new Date();
+  if(!state.checkins[dateKey(d)]) d.setDate(d.getDate()-1);
+  while(state.checkins[dateKey(d)]){ n++; d.setDate(d.getDate()-1); }
+  return n;
+}
+
+function dailyWords(batch){
+  var d = new Date();
+  var seed = d.getFullYear()*372 + (d.getMonth()+1)*31 + d.getDate();
+  var start = (seed * 37 + batch * GOAL * 7) % WORDS.length;
+  var out = [], seenIdx = {};
+  var idx = start;
+  while(out.length < GOAL){
+    if(!seenIdx[idx]){ seenIdx[idx]=1; out.push(WORDS[idx]); }
+    idx = (idx + 7) % WORDS.length;
+    if(Object.keys(seenIdx).length >= WORDS.length) break;
+  }
+  return out;
+}
+
+function startBatch(batch){
+  state.mode = "daily";
+  state.batch = batch;
+  var words = dailyWords(batch);
+  if(batch === 0){
+    state.dailySet = {};
+    words.forEach(function(w){ state.dailySet[w[0]] = 1; });
+  }
+  state.queue = words.filter(function(w){ return !state.mastered[w[0]]; });
+  showStudy();
+  nextCard();
+}
+function startReview(){
+  var words = Object.keys(state.wrong).map(function(k){ return state.wrong[k].w; });
+  if(!words.length) return;
+  state.mode = "review";
+  state.queue = shuffle(words);
+  switchView("study");
+  showStudy();
+  nextCard();
+}
+
+function showStudy(){
+  document.getElementById("studyMain").hidden = false;
+  document.getElementById("studyDone").hidden = true;
+}
+function nextCard(){
+  state.current = state.queue.length ? state.queue[0] : null;
+  state.flipped = false;
+  if(!state.current){ finishQueue(); updateStats(); return; }
+  renderCard();
+  updateStats();
+}
+function renderCard(){
+  var w = state.current;
+  document.getElementById("cardInner").classList.remove("flipped");
+  document.getElementById("cardWord").textContent = w[0];
+  document.getElementById("cardWordBack").textContent = w[0];
+  var phon = "英 <b>/" + esc(w[1]) + "/</b>　美 <b>/" + esc(w[2]) + "/</b>";
+  document.getElementById("cardPhon").innerHTML = phon;
+  document.getElementById("cardPhonBack").innerHTML = phon;
+  document.getElementById("cardDefs").innerHTML = w[3].map(function(d){ return "<p>" + esc(d) + "</p>"; }).join("");
+  document.getElementById("favBtn").classList.toggle("faved", !!state.fav[w[0]]);
+  setGradesEnabled(false);
+  var label = state.mode === "review" ? "错词复习" : ("今日新词 · 第 " + (state.batch+1) + " 组");
+  document.getElementById("queueLabel").textContent = label;
+  document.getElementById("queueLeft").textContent = "本组还剩 " + state.queue.length + " 个（含待复现）";
+}
+function setGradesEnabled(on){
+  ["gradeForgot","gradeVague","gradeKnow"].forEach(function(id){
+    document.getElementById(id).disabled = !on;
+  });
+}
+function flip(){
+  if(!state.current || state.flipped) return;
+  state.flipped = true;
+  document.getElementById("cardInner").classList.add("flipped");
+  setGradesEnabled(true);
+}
+function grade(kind){
+  if(!state.current || !state.flipped) return;
+  var w = state.current;
+  state.seen[w[0]] = 1;
+  state.queue.shift();
+  if(kind === "know"){
+    state.mastered[w[0]] = 1;
+    if(state.wrong[w[0]]) delete state.wrong[w[0]];
+  } else {
+    state.wrong[w[0]] = { w: w, reason: kind };
+    var back = kind === "forgot" ? 3 : 8;   /* 间隔复现：忘了很快再现，模糊隔几个再现 */
+    var pos = Math.min(back, state.queue.length);
+    state.queue.splice(pos, 0, w);
+  }
+  nextCard();
+}
+function finishQueue(){
+  document.getElementById("studyMain").hidden = true;
+  var done = document.getElementById("studyDone");
+  done.hidden = false;
+  var masteredToday = countMasteredToday();
+  var title, text;
+  if(state.mode === "review"){
+    title = "错词复习完成";
+    text = Object.keys(state.wrong).length
+      ? "这一轮复习结束了，错词本里还剩 " + Object.keys(state.wrong).length + " 个词，隔一会儿再来一轮效果更好。"
+      : "错词本已经清空，刚才不会的词现在都过关了。";
+  } else if(state.batch === 0 && masteredToday >= GOAL){
+    title = "今日 20 词完成，打卡成功";
+    text = "今天的目标已经达成。可以去做一组 10 题自测检验一下，或者再学一组新词乘胜追击。";
+  } else {
+    title = "这一组学完了";
+    text = "本组 20 个词全部过关。想继续的话，再来一组新词；也可以去自测里检验记忆效果。";
+  }
+  done.innerHTML =
+    '<div class="done-panel"><div class="ring"><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg></div>' +
+    "<h2>" + title + "</h2><p>" + text + "</p>" +
+    '<div class="btn-row">' +
+    '<button class="btn primary" id="doneNextBatch">再学一组 20 词</button>' +
+    '<button class="btn" id="doneQuiz">去做 10 题自测</button>' +
+    (Object.keys(state.wrong).length ? '<button class="btn" id="doneWrong">复习错词（' + Object.keys(state.wrong).length + '）</button>' : "") +
+    "</div></div>";
+  document.getElementById("doneNextBatch").addEventListener("click", function(){ startBatch(state.batch + 1); });
+  document.getElementById("doneQuiz").addEventListener("click", function(){ switchView("quiz"); });
+  var dw = document.getElementById("doneWrong");
+  if(dw) dw.addEventListener("click", startReview);
+}
+function countMasteredToday(){
+  var n = 0;
+  Object.keys(state.dailySet).forEach(function(k){ if(state.mastered[k]) n++; });
+  return n;
+}
+function updateStats(){
+  var m = countMasteredToday();
+  document.getElementById("statMastered").textContent = m;
+  document.getElementById("progressFill").style.width = Math.min(100, m / GOAL * 100) + "%";
+  document.getElementById("progressBar").setAttribute("aria-valuenow", m);
+  document.getElementById("statSeen").textContent = Object.keys(state.seen).length;
+  document.getElementById("statWrong").textContent = Object.keys(state.wrong).length;
+  document.getElementById("statFav").textContent = Object.keys(state.fav).length;
+  document.getElementById("statQuiz").textContent = state.lastQuiz === null ? "—" : state.lastQuiz + " / 10";
+  document.getElementById("tabWrongN").textContent = Object.keys(state.wrong).length ? "(" + Object.keys(state.wrong).length + ")" : "";
+  if(m >= GOAL) state.checkins[dateKey(new Date())] = 1;
+  var streak = streakDays();
+  document.getElementById("statStreak").textContent = streak + " 天";
+  var ci = document.getElementById("checkin");
+  if(m >= GOAL){
+    ci.classList.add("done");
+    document.getElementById("checkinText").textContent =
+      "今日已打卡" + (streak > 1 ? " · 连续打卡 " + streak + " 天" : "，目标达成");
+  } else {
+    ci.classList.remove("done");
+    document.getElementById("checkinText").textContent =
+      (streak > 0 ? "已连续打卡 " + streak + " 天 · " : "") + "再掌握 " + (GOAL - m) + " 词即可打卡";
+  }
+  saveState();
+  renderWrong();
+}
+
+/* ---------- 朗读与收藏 ---------- */
+function speak(word){
+  try{
+    if(!window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(word);
+    u.lang = "en-US"; u.rate = 0.85;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+function toggleFav(word){
+  if(state.fav[word]) delete state.fav[word]; else state.fav[word] = 1;
+  if(state.current && state.current[0] === word)
+    document.getElementById("favBtn").classList.toggle("faved", !!state.fav[word]);
+  updateStats();
+  renderSearch();
+}
+
+/* ---------- 错词本 ---------- */
+var REASON = { forgot:["忘了","forgot"], vague:["模糊","vague"], quiz:["自测答错","quiz"] };
+function renderWrong(){
+  var box = document.getElementById("wrongList");
+  var items = Object.keys(state.wrong).map(function(k){ return state.wrong[k]; });
+  document.getElementById("reviewWrongBtn").disabled = !items.length;
+  document.getElementById("reviewWrongBtn").style.opacity = items.length ? "1" : ".45";
+  if(!items.length){
+    box.innerHTML = '<div class="empty"><b>错词本是空的</b>学习时自评「忘了 / 模糊」，或自测答错的词会自动收进来，方便集中复习。</div>';
+    return;
+  }
+  box.innerHTML = '<div class="word-list">' + items.map(function(it){
+    var w = it.w, r = REASON[it.reason] || REASON.forgot;
+    return '<div class="word-item"><div class="main">' +
+      '<span class="w">' + esc(w[0]) + '</span><span class="p">/' + esc(w[2]) + '/</span>' +
+      '<span class="tag ' + r[1] + '">' + r[0] + '</span>' +
+      '<div class="d">' + w[3].map(function(d){ return "<div>" + esc(d) + "</div>"; }).join("") + "</div></div>" +
+      '<button class="mini-btn" data-speak="' + esc(w[0]) + '" aria-label="朗读 ' + esc(w[0]) + '">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="#1f6fe0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>' +
+      '<button class="mini-btn" data-remove="' + esc(w[0]) + '" aria-label="移出错词本">' +
+      '<svg viewBox="0 0 24 24"><path class="x" d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
+  }).join("") + "</div>";
+  box.querySelectorAll("[data-speak]").forEach(function(b){
+    b.addEventListener("click", function(){ speak(b.getAttribute("data-speak")); });
+  });
+  box.querySelectorAll("[data-remove]").forEach(function(b){
+    b.addEventListener("click", function(){
+      delete state.wrong[b.getAttribute("data-remove")];
+      updateStats();
+    });
+  });
+}
+
+/* ---------- 自测 ---------- */
+function quizHome(){
+  state.quiz = null;
+  document.getElementById("quizPanel").innerHTML =
+    "<h2>10 题自测</h2>" +
+    '<p class="sub">从词库中随机抽 10 个词，四选一选出正确释义。答错的词会自动进入错词本，答完给出成绩和错题回顾。</p>' +
+    '<div class="btn-row" style="justify-content:flex-start"><button class="btn primary" id="quizStart">开始自测</button></div>';
+  document.getElementById("quizStart").addEventListener("click", startQuiz);
+}
+function startQuiz(){
+  var pool = shuffle(WORDS).slice(0, 10);
+  state.quiz = { qs: pool, i: 0, right: 0, records: [], answered: false };
+  renderQuizQ();
+}
+function renderQuizQ(){
+  var q = state.quiz, w = q.qs[q.i];
+  var correct = shortMeaning(w);
+  var opts = [correct], guard = 0;
+  while(opts.length < 4 && guard++ < 200){
+    var cand = shortMeaning(WORDS[Math.floor(Math.random() * WORDS.length)]);
+    if(opts.indexOf(cand) === -1) opts.push(cand);
+  }
+  q.opts = shuffle(opts);
+  q.correct = correct;
+  q.answered = false;
+  document.getElementById("quizPanel").innerHTML =
+    '<div class="quiz-meta"><span>第 ' + (q.i+1) + ' / 10 题</span><span>已答对 ' + q.right + ' 题</span></div>' +
+    '<div class="bar"><i style="width:' + (q.i/10*100) + '%"></i></div>' +
+    '<div class="quiz-word">' + esc(w[0]) + "</div>" +
+    '<div class="quiz-phon">英 /' + esc(w[1]) + '/　美 /' + esc(w[2]) + '/</div>' +
+    '<div class="opts">' + q.opts.map(function(o, i){
+      return '<button data-opt="' + i + '">' + esc(o) + "</button>";
+    }).join("") + "</div>" +
+    '<div class="quiz-foot" id="quizFoot"></div>';
+  document.querySelectorAll("#quizPanel .opts button").forEach(function(b){
+    b.addEventListener("click", function(){ answerQuiz(parseInt(b.getAttribute("data-opt"), 10)); });
+  });
+}
+function answerQuiz(idx){
+  var q = state.quiz;
+  if(q.answered) return;
+  q.answered = true;
+  var w = q.qs[q.i], picked = q.opts[idx], ok = picked === q.correct;
+  if(ok) q.right++;
+  else state.wrong[w[0]] = { w: w, reason: "quiz" };
+  state.seen[w[0]] = 1;
+  q.records.push({ w: w, picked: picked, correct: q.correct, ok: ok });
+  document.querySelectorAll("#quizPanel .opts button").forEach(function(b, i){
+    b.disabled = true;
+    if(q.opts[i] === q.correct) b.classList.add("correct");
+    else if(i === idx) b.classList.add("wrong");
+  });
+  var last = q.i === 9;
+  document.getElementById("quizFoot").innerHTML =
+    '<button class="btn primary" id="quizNext">' + (last ? "查看成绩" : "下一题") + "</button>";
+  document.getElementById("quizNext").addEventListener("click", function(){
+    if(last) finishQuiz(); else { q.i++; renderQuizQ(); }
+  });
+  updateStats();
+}
+function finishQuiz(){
+  var q = state.quiz;
+  state.lastQuiz = q.right;
+  var wrongs = q.records.filter(function(r){ return !r.ok; });
+  var praise = q.right >= 9 ? "记得非常牢，继续保持。" :
+               q.right >= 7 ? "不错，错的几个已经进错词本了。" :
+               q.right >= 5 ? "过半了，去错词本把薄弱词补一补。" :
+                              "没关系，答错的词都在错词本里，复习一轮再测。";
+  document.getElementById("quizPanel").innerHTML =
+    '<div class="score-big">' + q.right + ' <small>/ 10 题</small></div>' +
+    '<p class="sub" style="text-align:center;margin-top:10px">' + praise + "</p>" +
+    (wrongs.length
+      ? '<h2 style="font-size:18px;margin-top:8px">错题回顾</h2><div class="review-list">' +
+        wrongs.map(function(r){
+          return '<div class="review-item"><span class="w">' + esc(r.w[0]) + '</span> <span style="color:var(--muted)">/' + esc(r.w[2]) + '/</span><br/>' +
+            '你选的：<span class="mine">' + esc(r.picked) + '</span>　正确释义：<span class="right">' + esc(r.correct) + "</span></div>";
+        }).join("") + "</div>"
+      : '<p class="sub" style="text-align:center">全部答对，没有错题。</p>') +
+    '<div class="btn-row" style="margin-top:24px">' +
+    '<button class="btn primary" id="quizAgain">再来一组</button>' +
+    (wrongs.length ? '<button class="btn" id="quizToWrong">复习错词</button>' : "") +
+    '<button class="btn" id="quizToStudy">回今日学习</button></div>';
+  document.getElementById("quizAgain").addEventListener("click", startQuiz);
+  var qw = document.getElementById("quizToWrong");
+  if(qw) qw.addEventListener("click", startReview);
+  document.getElementById("quizToStudy").addEventListener("click", function(){ switchView("study"); });
+  updateStats();
+}
+
+/* ---------- 搜索 ---------- */
+var searchFavOnly = false;
+function renderSearch(){
+  var q = document.getElementById("searchInput").value.trim().toLowerCase();
+  var list = WORDS.filter(function(w){
+    if(searchFavOnly && !state.fav[w[0]]) return false;
+    if(!q) return true;
+    if(w[0].toLowerCase().indexOf(q) !== -1) return true;
+    return w[3].join(" ").indexOf(q) !== -1;
+  });
+  var total = list.length;
+  list = list.slice(0, 50);
+  document.getElementById("resultCount").textContent =
+    (searchFavOnly ? "收藏中共 " : "词库中共 ") + total + " 个词" + (total > 50 ? "，先显示前 50 个，输入关键词可缩小范围" : "");
+  var box = document.getElementById("searchList");
+  if(!list.length){
+    box.innerHTML = '<div class="empty"><b>' + (searchFavOnly ? "还没有收藏的词" : "没找到这个词") + "</b>" +
+      (searchFavOnly ? "在学习卡片或词条右侧点星星，即可收藏到这里。" : "体验版词库为节选，可以换个关键词试试。") + "</div>";
+    return;
+  }
+  box.innerHTML = list.map(function(w){
+    return '<div class="word-item"><div class="main">' +
+      '<span class="w">' + esc(w[0]) + '</span><span class="p">英 /' + esc(w[1]) + '/　美 /' + esc(w[2]) + '/</span>' +
+      '<div class="d">' + w[3].map(function(d){ return "<div>" + esc(d) + "</div>"; }).join("") + "</div></div>" +
+      '<button class="mini-btn" data-speak="' + esc(w[0]) + '" aria-label="朗读 ' + esc(w[0]) + '">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="#1f6fe0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>' +
+      '<button class="mini-btn' + (state.fav[w[0]] ? " faved" : "") + '" data-fav="' + esc(w[0]) + '" aria-label="收藏 ' + esc(w[0]) + '">' +
+      '<svg viewBox="0 0 24 24"><path class="star" d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg></button></div>';
+  }).join("");
+  box.querySelectorAll("[data-speak]").forEach(function(b){
+    b.addEventListener("click", function(){ speak(b.getAttribute("data-speak")); });
+  });
+  box.querySelectorAll("[data-fav]").forEach(function(b){
+    b.addEventListener("click", function(){ toggleFav(b.getAttribute("data-fav")); });
+  });
+}
+
+/* ---------- 视图切换与事件 ---------- */
+function switchView(name){
+  document.querySelectorAll("nav.tabs button").forEach(function(b){
+    b.classList.toggle("active", b.getAttribute("data-view") === name);
+  });
+  document.querySelectorAll(".view").forEach(function(v){
+    v.classList.toggle("active", v.id === "view-" + name);
+  });
+}
+document.querySelectorAll("nav.tabs button").forEach(function(b){
+  b.addEventListener("click", function(){ switchView(b.getAttribute("data-view")); });
+});
+document.getElementById("flipBtn").addEventListener("click", flip);
+document.querySelector(".face.front").addEventListener("click", function(e){
+  if(e.target.closest(".icon-btn") || e.target.closest(".flip-btn")) return;
+  flip();
+});
+document.getElementById("gradeForgot").addEventListener("click", function(){ grade("forgot"); });
+document.getElementById("gradeVague").addEventListener("click", function(){ grade("vague"); });
+document.getElementById("gradeKnow").addEventListener("click", function(){ grade("know"); });
+document.getElementById("speakBtn").addEventListener("click", function(){ if(state.current) speak(state.current[0]); });
+document.getElementById("favBtn").addEventListener("click", function(){ if(state.current) toggleFav(state.current[0]); });
+document.getElementById("reviewWrongBtn").addEventListener("click", startReview);
+document.getElementById("searchInput").addEventListener("input", renderSearch);
+document.getElementById("chipAll").addEventListener("click", function(){
+  searchFavOnly = false;
+  this.classList.add("active");
+  document.getElementById("chipFav").classList.remove("active");
+  renderSearch();
+});
+document.getElementById("chipFav").addEventListener("click", function(){
+  searchFavOnly = true;
+  this.classList.add("active");
+  document.getElementById("chipAll").classList.remove("active");
+  renderSearch();
+});
+document.addEventListener("keydown", function(e){
+  if(!document.getElementById("view-study").classList.contains("active")) return;
+  if(e.target.tagName === "INPUT") return;
+  if(e.code === "Space"){ e.preventDefault(); flip(); }
+  else if(e.key === "1") grade("forgot");
+  else if(e.key === "2") grade("vague");
+  else if(e.key === "3") grade("know");
+});
+
+/* ---------- 启动 ---------- */
+loadState();
+quizHome();
+renderSearch();
+startBatch(0);
+</script>
+</body>
+</html>
