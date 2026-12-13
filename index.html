@@ -863,7 +863,7 @@ function renderBooks(){
   var row = document.getElementById("bookRow");
   row.innerHTML = BOOKS.map(function(b){
     return '<button data-book="' + b.id + '"' + (b.id === currentBook.id ? ' class="active"' : "") + '>' +
-      esc(b.name) + "<small>体验版收录约 " + b.words.length + " 词</small></button>";
+      esc(b.name) + "<small>收录 " + BOOK_LISTS[b.id].length + " 词</small></button>";
   }).join("");
   row.querySelectorAll("[data-book]").forEach(function(btn){
     btn.addEventListener("click", function(){ switchBook(btn.getAttribute("data-book")); });
