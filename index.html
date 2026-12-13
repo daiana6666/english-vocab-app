@@ -214,6 +214,50 @@
   .book-row button.active{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:var(--shadow)}
   .book-row button.active small{color:#dbeafe}
 
+  /* ---------- 撤回 / 移出已学习 / 点词学习 ---------- */
+  .undo-row{margin-top:12px;text-align:center}
+  .undo-btn{padding:9px 22px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);
+    color:var(--muted);font-weight:600;font-size:14.5px}
+  .undo-btn:active{transform:scale(.97)}
+  .tag.mastered{background:var(--green-soft);color:var(--green)}
+  .tag.learned{background:var(--blue-soft);color:var(--blue-d)}
+  @media (prefers-color-scheme: dark){ .tag.learned{color:var(--blue)} }
+  .tag.manual{background:var(--amber-soft);color:var(--amber)}
+  .word-actions{margin-top:9px;display:flex;gap:8px;flex-wrap:wrap}
+  .small-btn{padding:7px 16px;min-height:38px;border-radius:999px;border:1.5px solid var(--line);
+    background:var(--bg2);color:var(--muted);font-weight:600;font-size:13.5px}
+  .small-btn.danger{border-color:var(--red);color:var(--red);background:var(--red-soft)}
+  .small-btn.on{border-color:var(--blue);color:var(--blue);background:var(--blue-soft)}
+  .example .ex-en .ex-word{font:inherit;color:inherit;background:none;border:none;padding:1px 1px;
+    min-height:0;border-bottom:1.5px dotted var(--blue);border-radius:3px;cursor:pointer}
+  .example .ex-en .ex-word:active{background:var(--blue-soft)}
+  .example .ex-en .ex-word.is-target{font-weight:800;color:var(--blue-d)}
+  @media (prefers-color-scheme: dark){ .example .ex-en .ex-word.is-target{color:var(--blue)} }
+  .ex-tip{margin-top:6px;font-size:12px;color:var(--muted)}
+  .sheet-overlay{position:fixed;inset:0;background:rgba(10,25,45,.45);z-index:60;
+    display:flex;align-items:flex-end;justify-content:center}
+  .sheet-overlay[hidden]{display:none}
+  .sheet{background:var(--card);color:var(--ink);width:100%;max-width:640px;max-height:86vh;overflow-y:auto;
+    border-radius:22px 22px 0 0;padding:20px 22px calc(20px + env(safe-area-inset-bottom,0px));
+    box-shadow:0 -12px 40px rgba(0,0,0,.25);animation:sheetUp .25s ease}
+  @keyframes sheetUp{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+  @media (prefers-reduced-motion: reduce){ .sheet{animation:none} }
+  .sheet-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .sheet .word{font-size:36px}
+  .sheet .phon{margin-top:6px}
+  .sheet .defs{max-width:none}
+  .sheet-status{margin-top:10px;color:var(--muted);font-size:14px;line-height:1.6}
+  .sheet-actions{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+  .sheet .example{max-width:none}
+  .sheet-note{margin-top:12px;color:var(--muted);font-size:13.5px;line-height:1.65}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));
+    z-index:70;background:var(--ink);color:var(--bg2);border-radius:999px;padding:10px 12px 10px 20px;
+    display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);
+    font-size:14.5px;max-width:calc(100vw - 24px)}
+  .toast[hidden]{display:none}
+  .toast button{border:none;background:var(--blue);color:#fff;font-weight:700;border-radius:999px;
+    padding:7px 16px;min-height:36px;flex:0 0 auto}
+
   footer{margin-top:30px;text-align:center;color:var(--muted);font-size:13px;line-height:1.8;padding:0 10px}
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
@@ -305,6 +349,7 @@
       </div>
       <p class="kbd-hint">电脑端快捷键：空格翻卡 · 1 忘了 · 2 模糊 · 3 认识</p>
     </div>
+    <div class="undo-row"><button class="undo-btn" id="undoGradeBtn" hidden>撤回上一步</button></div>
     <div id="studyDone" hidden></div>
   </section>
 
@@ -334,6 +379,7 @@
     <div class="chips">
       <button id="chipAll" class="active">全部词库</button>
       <button id="chipFav">仅看收藏</button>
+      <button id="chipLearned">已学习</button>
     </div>
     <p class="result-count" id="resultCount"></p>
     <div class="word-list" id="searchList"></div>
@@ -344,6 +390,11 @@
     体验版无需注册登录，打开即可学习；学习进度、错词与打卡记录保存在本机浏览器中，刷新或重新打开后自动恢复。<br/>例句来自 Tatoeba（https://tatoeba.org），CC-BY 2.0 FR。
   </footer>
 </div>
+
+<div class="sheet-overlay" id="wordSheetOverlay" hidden>
+  <div class="sheet" id="wordSheet" role="dialog" aria-modal="true" aria-label="单词学习卡片"></div>
+</div>
+<div class="toast" id="toast" hidden></div>
 
 <script>
 "use strict";
@@ -409,6 +460,8 @@ var state = {
   fav: {},                // word -> true
   lastQuiz: null,
   checkins: {},           // dateKey -> 1（打卡日期）
+  pendingFront: [],       // 移出已学习后排到下一组最前面的词
+  undoSnapshot: null,     // 上一次自评前的快照（撤回上一步）
   quiz: null
 };
 var GOAL = 20;
@@ -432,6 +485,10 @@ function loadState(){
     });
     if(typeof s.lastQuiz === "number") state.lastQuiz = s.lastQuiz;
     (s.checkins||[]).forEach(function(k){ state.checkins[k]=1; });
+    state.pendingFront = [];
+    (s.pendingFront||[]).forEach(function(k){
+      if(BY_WORD[k] && state.pendingFront.indexOf(k) === -1) state.pendingFront.push(k);
+    });
   }catch(e){}
 }
 function saveState(){
@@ -444,6 +501,7 @@ function saveState(){
       fav: Object.keys(state.fav),
       wrong: wrong,
       lastQuiz: state.lastQuiz,
+      pendingFront: state.pendingFront,
       checkins: Object.keys(state.checkins)
     }));
   }catch(e){}
@@ -472,10 +530,18 @@ function dailyWords(batch){
 function startBatch(batch){
   state.mode = "daily";
   state.batch = batch;
-  var words = dailyWords(batch);
+  state.undoSnapshot = null;
+  /* 移出已学习的词排到这一组最前面，其余按每日新词顺序补齐 */
+  var pending = state.pendingFront
+    .map(function(k){ return BY_WORD[k]; })
+    .filter(function(w){ return w && !state.mastered[w[0]]; });
+  var rest = dailyWords(batch).filter(function(w){
+    return state.pendingFront.indexOf(w[0]) === -1;
+  });
+  var words = pending.concat(rest);
   if(batch === 0){
     state.dailySet = {};
-    words.forEach(function(w){ state.dailySet[w[0]] = 1; });
+    words.slice(0, GOAL).forEach(function(w){ state.dailySet[w[0]] = 1; });
   }
   state.queue = words.filter(function(w){ return !state.mastered[w[0]]; });
   showStudy();
@@ -485,6 +551,7 @@ function startReview(){
   var words = Object.keys(state.wrong).map(function(k){ return state.wrong[k].w; });
   if(!words.length) return;
   state.mode = "review";
+  state.undoSnapshot = null;
   state.queue = shuffle(words);
   switchView("study");
   showStudy();
@@ -498,9 +565,17 @@ function showStudy(){
 function nextCard(){
   state.current = state.queue.length ? state.queue[0] : null;
   state.flipped = false;
+  updateUndoBtn();
   if(!state.current){ finishQueue(); updateStats(); return; }
   renderCard();
   updateStats();
+}
+function updateUndoBtn(){
+  var btn = document.getElementById("undoGradeBtn");
+  if(!btn) return;
+  var snap = state.undoSnapshot;
+  btn.hidden = !snap;
+  if(snap) btn.textContent = "撤回上一步（" + snap.current[0] + "）";
 }
 function renderCard(){
   var w = state.current;
@@ -534,9 +609,29 @@ function flip(){
   document.getElementById("cardInner").classList.add("flipped");
   setGradesEnabled(true);
 }
-function highlightWord(sentence, word){
-  var re = new RegExp("\\b(" + word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")\\b", "i");
-  return esc(sentence).replace(re, "<b>$1</b>");
+/* 例句中每个英文单词都可点击查词，目标词高亮 */
+function exampleHTML(sentence, target){
+  return sentence.split(/(\b[A-Za-z][A-Za-z'\-]*\b)/g).map(function(part){
+    if(/^[A-Za-z]/.test(part)){
+      var isTarget = target && part.toLowerCase() === target.toLowerCase();
+      return '<button type="button" class="ex-word' + (isTarget ? " is-target" : "") +
+        '" data-lookup="' + esc(part) + '">' + esc(part) + "</button>";
+    }
+    return esc(part);
+  }).join("");
+}
+function bindExampleWords(container){
+  container.querySelectorAll("[data-lookup]").forEach(function(b){
+    b.addEventListener("click", function(){ openWordSheet(b.getAttribute("data-lookup")); });
+  });
+}
+function exampleBlockHTML(word){
+  var ex = EXAMPLES[word];
+  if(!ex) return "";
+  return '<div class="example"><div class="ex-en">' + exampleHTML(ex[0], word) + "</div>" +
+    (ex[1] ? '<div class="ex-zh">' + esc(ex[1]) + "</div>" : "") +
+    '<div class="ex-tip">点例句里的生词可以直接学那个词</div>' +
+    '<div class="ex-src">例句来自 Tatoeba，CC-BY 2.0 FR</div></div>';
 }
 function toggleExample(){
   if(!state.current) return;
@@ -546,9 +641,11 @@ function toggleExample(){
   var box = document.getElementById("cardExample");
   var btn = document.getElementById("exBtn");
   if(box.hidden){
-    box.innerHTML = '<div class="ex-en">' + highlightWord(ex[0], w[0]) + "</div>" +
+    box.innerHTML = '<div class="ex-en">' + exampleHTML(ex[0], w[0]) + "</div>" +
       (ex[1] ? '<div class="ex-zh">' + esc(ex[1]) + "</div>" : "") +
+      '<div class="ex-tip">点例句里的生词可以直接学那个词</div>' +
       '<div class="ex-src">例句来自 Tatoeba，CC-BY 2.0 FR</div>';
+    bindExampleWords(box);
     box.hidden = false;
     btn.textContent = "收起例句";
   } else {
@@ -556,14 +653,64 @@ function toggleExample(){
     btn.textContent = "看例句";
   }
 }
+function copyWrong(){
+  var o = {};
+  Object.keys(state.wrong).forEach(function(k){
+    o[k] = { w: state.wrong[k].w, reason: state.wrong[k].reason };
+  });
+  return o;
+}
+function snapshotBeforeGrade(){
+  var box = document.getElementById("cardExample");
+  var btn = document.getElementById("exBtn");
+  return {
+    mode: state.mode, batch: state.batch,
+    queue: state.queue.slice(), current: state.current, flipped: state.flipped,
+    dailySet: Object.assign({}, state.dailySet),
+    mastered: Object.assign({}, state.mastered),
+    seen: Object.assign({}, state.seen),
+    wrong: copyWrong(),
+    checkins: Object.assign({}, state.checkins),
+    pendingFront: state.pendingFront.slice(),
+    exHidden: box.hidden, exHTML: box.innerHTML,
+    exBtnHidden: btn.hidden, exBtnText: btn.textContent
+  };
+}
+function undoGrade(){
+  var snap = state.undoSnapshot;
+  if(!snap) return;
+  state.undoSnapshot = null;
+  state.mode = snap.mode; state.batch = snap.batch;
+  state.queue = snap.queue; state.current = snap.current;
+  state.dailySet = snap.dailySet; state.mastered = snap.mastered;
+  state.seen = snap.seen; state.wrong = snap.wrong;
+  state.checkins = snap.checkins; state.pendingFront = snap.pendingFront;
+  showStudy();
+  renderCard();
+  state.flipped = snap.flipped;
+  if(snap.flipped){
+    document.getElementById("cardInner").classList.add("flipped");
+    setGradesEnabled(true);
+  }
+  var box = document.getElementById("cardExample");
+  var btn = document.getElementById("exBtn");
+  box.innerHTML = snap.exHTML; box.hidden = snap.exHidden;
+  btn.hidden = snap.exBtnHidden; btn.textContent = snap.exBtnText;
+  bindExampleWords(box);
+  updateUndoBtn();
+  updateStats();
+  showToast("已撤回上一步，回到 " + snap.current[0], null);
+}
 function grade(kind){
   if(!state.current || !state.flipped) return;
   var w = state.current;
+  state.undoSnapshot = snapshotBeforeGrade();
   state.seen[w[0]] = 1;
   state.queue.shift();
   if(kind === "know"){
     state.mastered[w[0]] = 1;
     if(state.wrong[w[0]]) delete state.wrong[w[0]];
+    state.pendingFront = state.pendingFront.filter(function(k){ return k !== w[0]; });
   } else {
     state.wrong[w[0]] = { w: w, reason: kind };
     var back = kind === "forgot" ? 3 : 8;   /* 间隔复现：忘了很快再现，模糊隔几个再现 */
@@ -633,6 +780,7 @@ function updateStats(){
   }
   saveState();
   renderWrong();
+  renderSearch();
 }
 
 /* ---------- 朗读与收藏 ---------- */
@@ -653,8 +801,209 @@ function toggleFav(word){
   renderSearch();
 }
 
+/* ---------- 提示条（带撤销） ---------- */
+var toastTimer = null;
+function showToast(msg, undoFn){
+  var t = document.getElementById("toast");
+  t.innerHTML = "<span>" + esc(msg) + "</span>" +
+    (undoFn ? '<button type="button" id="toastUndo">撤销</button>' : "");
+  t.hidden = false;
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.hidden = true; }, 6000);
+  if(undoFn){
+    document.getElementById("toastUndo").addEventListener("click", function(){
+      t.hidden = true;
+      if(toastTimer) clearTimeout(toastTimer);
+      undoFn();
+    });
+  }
+}
+
+/* ---------- 移出已学习 ---------- */
+function isLearned(word){ return !!(state.seen[word] || state.mastered[word]); }
+function removeFromLearned(word){
+  if(!BY_WORD[word] || !isLearned(word)) return false;
+  var prev = {
+    mastered: !!state.mastered[word],
+    seen: !!state.seen[word],
+    pendingFront: state.pendingFront.slice()
+  };
+  delete state.mastered[word];
+  delete state.seen[word];
+  if(state.pendingFront.indexOf(word) === -1) state.pendingFront.unshift(word);
+  updateStats();
+  if(sheetStack.length) renderSheet();
+  showToast("已将 " + word + " 移出已学习，排到下一组新词最前面", function(){
+    if(prev.mastered) state.mastered[word] = 1;
+    if(prev.seen) state.seen[word] = 1;
+    state.pendingFront = prev.pendingFront;
+    updateStats();
+    if(sheetStack.length) renderSheet();
+    showToast("已恢复 " + word + " 的已学习状态", null);
+  });
+  return true;
+}
+/* 两步确认：第一次点击变「确认移出？」，3 秒内再点才执行 */
+function armConfirm(btn, onConfirm){
+  if(btn.getAttribute("data-armed") === "1"){ onConfirm(); return; }
+  var old = btn.textContent;
+  btn.setAttribute("data-armed", "1");
+  btn.textContent = "确认移出？";
+  btn.classList.add("danger");
+  setTimeout(function(){
+    if(btn.getAttribute("data-armed") === "1"){
+      btn.removeAttribute("data-armed");
+      btn.textContent = old;
+      btn.classList.remove("danger");
+    }
+  }, 3000);
+}
+function bindUnlearnButtons(container){
+  container.querySelectorAll("[data-unlearn]").forEach(function(b){
+    b.addEventListener("click", function(){
+      armConfirm(b, function(){ removeFromLearned(b.getAttribute("data-unlearn")); });
+    });
+  });
+}
+function toggleWrong(word){
+  if(!BY_WORD[word]) return;
+  if(state.wrong[word]) delete state.wrong[word];
+  else state.wrong[word] = { w: BY_WORD[word], reason: "manual" };
+  updateStats();
+}
+
+/* ---------- 例句点词学习 ---------- */
+var IRREGULAR = {
+  children:"child", men:"man", women:"woman", feet:"foot", teeth:"tooth",
+  geese:"goose", mice:"mouse", people:"person", knives:"knife", wives:"wife",
+  went:"go", gone:"go", better:"good", best:"good", worse:"bad", worst:"bad",
+  was:"be", were:"be", been:"be", has:"have", had:"have", does:"do", did:"do",
+  said:"say", took:"take", made:"make", saw:"see", came:"come", gave:"give",
+  found:"find", thought:"think", brought:"bring", bought:"buy", caught:"catch",
+  taught:"teach", ran:"run", sat:"sit", won:"win", lost:"lose", paid:"pay",
+  sent:"send", built:"build", spent:"spend", met:"meet", kept:"keep",
+  held:"hold", wrote:"write", spoke:"speak", broke:"break", chose:"choose",
+  drove:"drive", fell:"fall", felt:"feel", left:"leave", meant:"mean",
+  sold:"sell", told:"tell", became:"become", began:"begin", grew:"grow",
+  knew:"know", threw:"throw", wore:"wear", understood:"understand"
+};
+function lemmaCandidates(raw){
+  var w = String(raw).toLowerCase().replace(/'s$/, "").replace(/'$/, "");
+  var c = [w];
+  function push(x){ if(x && c.indexOf(x) === -1) c.push(x); }
+  if(IRREGULAR[w]) push(IRREGULAR[w]);
+  if(/ies$/.test(w) && w.length > 3) push(w.slice(0, -3) + "y");
+  if(/ied$/.test(w)) push(w.slice(0, -3) + "y");
+  if(/ying$/.test(w)) push(w.slice(0, -4) + "ie");
+  if(/ing$/.test(w)){
+    var b = w.slice(0, -3);
+    push(b); push(b + "e");
+    if(/(.)\1$/.test(b)) push(b.slice(0, -1));
+  }
+  if(/ed$/.test(w)){
+    var b2 = w.slice(0, -2);
+    push(b2); push(b2 + "e"); push(w.slice(0, -1));
+    if(/(.)\1$/.test(b2)) push(b2.slice(0, -1));
+  }
+  if(/es$/.test(w)){ push(w.slice(0, -2)); push(w.slice(0, -1)); }
+  if(/s$/.test(w) && !/ss$/.test(w)) push(w.slice(0, -1));
+  if(/iest$/.test(w)) push(w.slice(0, -4) + "y");
+  if(/est$/.test(w)){
+    var b3 = w.slice(0, -3);
+    push(b3); push(b3 + "e");
+    if(/(.)\1$/.test(b3)) push(b3.slice(0, -1));
+  }
+  if(/ier$/.test(w)) push(w.slice(0, -3) + "y");
+  if(/er$/.test(w) && w.length > 4){
+    var b4 = w.slice(0, -2);
+    push(b4); push(b4 + "e");
+    if(/(.)\1$/.test(b4)) push(b4.slice(0, -1));
+  }
+  if(/ly$/.test(w) && w.length > 4) push(w.slice(0, -2));
+  return c;
+}
+function lookupWord(raw){
+  var cands = lemmaCandidates(raw);
+  for(var i = 0; i < cands.length; i++){
+    if(WORD_DATA[cands[i]]) return { key: cands[i], data: WORD_DATA[cands[i]] };
+  }
+  return null;
+}
+var sheetStack = [];
+function openWordSheet(raw){
+  sheetStack.push(raw);
+  renderSheet();
+  document.getElementById("wordSheetOverlay").hidden = false;
+}
+function closeWordSheet(){
+  sheetStack = [];
+  document.getElementById("wordSheetOverlay").hidden = true;
+}
+function renderSheet(){
+  var sheet = document.getElementById("wordSheet");
+  var raw = sheetStack[sheetStack.length - 1];
+  var found = lookupWord(raw);
+  var topBtns =
+    (sheetStack.length > 1 ? '<button class="small-btn" id="sheetBack">返回上一个词</button>' : "<span></span>") +
+    '<button class="small-btn" id="sheetClose">关闭</button>';
+  if(!found){
+    sheet.innerHTML =
+      '<div class="sheet-top">' + topBtns + "</div>" +
+      '<div class="word" style="margin-top:12px">' + esc(String(raw).toLowerCase()) + "</div>" +
+      '<p class="sheet-note">词库中没有这个词（可能是人名、地名或生僻词），暂时没法在这里学它。可以点朗读听一下发音。</p>' +
+      '<div class="sheet-actions"><button class="small-btn" id="sheetSpeak">朗读</button></div>';
+  } else {
+    var key = found.key, phon = found.data[0], defs = found.data[1].split("|");
+    var inBook = !!BY_WORD[key];
+    var status = !inBook ? "不在当前词书"
+      : state.mastered[key] ? "已掌握"
+      : state.seen[key] ? "已学，未掌握" : "未学";
+    var tags = "";
+    if(inBook && state.wrong[key]) tags += '<span class="tag forgot">错词本中</span>';
+    if(inBook && state.fav[key]) tags += '<span class="tag manual">已收藏</span>';
+    var actions = '<button class="small-btn" id="sheetSpeak">朗读</button>';
+    if(inBook){
+      actions += '<button class="small-btn' + (state.fav[key] ? " on" : "") + '" id="sheetFav">' +
+        (state.fav[key] ? "取消收藏" : "加入收藏") + "</button>";
+      actions += '<button class="small-btn' + (state.wrong[key] ? " on" : "") + '" id="sheetWrong">' +
+        (state.wrong[key] ? "移出错词本" : "加入错词本") + "</button>";
+      if(isLearned(key))
+        actions += '<button class="small-btn" id="sheetUnlearn">标记未掌握，移出已学习</button>';
+    }
+    sheet.innerHTML =
+      '<div class="sheet-top">' + topBtns + "</div>" +
+      '<div class="word" style="margin-top:12px">' + esc(key) + "</div>" +
+      '<div class="phon">英 <b>/' + esc(phon) + '/</b>　美 <b>/' + esc(phon) + '/</b></div>' +
+      '<div class="sheet-status">学习状态：' + status + tags + "</div>" +
+      '<div class="defs">' + defs.map(function(d){ return "<p>" + esc(d) + "</p>"; }).join("") + "</div>" +
+      '<div class="sheet-actions">' + actions + "</div>" +
+      (inBook ? "" : '<p class="sheet-note">这个词不在当前词书《' + esc(currentBook.name) +
+        '》中。收藏、错词本和已学习状态按当前词书分别保存，切换到包含它的词书后即可操作。</p>') +
+      exampleBlockHTML(key);
+    var favBtn = document.getElementById("sheetFav");
+    if(favBtn) favBtn.addEventListener("click", function(){ toggleFav(key); renderSheet(); });
+    var wrongBtn = document.getElementById("sheetWrong");
+    if(wrongBtn) wrongBtn.addEventListener("click", function(){ toggleWrong(key); renderSheet(); });
+    var unlearnBtn = document.getElementById("sheetUnlearn");
+    if(unlearnBtn) unlearnBtn.addEventListener("click", function(){
+      armConfirm(unlearnBtn, function(){ removeFromLearned(key); });
+    });
+  }
+  document.getElementById("sheetClose").addEventListener("click", closeWordSheet);
+  var back = document.getElementById("sheetBack");
+  if(back) back.addEventListener("click", function(){
+    sheetStack.pop();
+    if(sheetStack.length) renderSheet(); else closeWordSheet();
+  });
+  var speakBtn = document.getElementById("sheetSpeak");
+  if(speakBtn) speakBtn.addEventListener("click", function(){
+    speak(found ? found.key : String(raw).toLowerCase());
+  });
+  bindExampleWords(sheet);
+}
+
 /* ---------- 错词本 ---------- */
-var REASON = { forgot:["忘了","forgot"], vague:["模糊","vague"], quiz:["自测答错","quiz"] };
+var REASON = { forgot:["忘了","forgot"], vague:["模糊","vague"], quiz:["自测答错","quiz"], manual:["手动加入","manual"] };
 function renderWrong(){
   var box = document.getElementById("wrongList");
   var items = Object.keys(state.wrong).map(function(k){ return state.wrong[k]; });
@@ -669,7 +1018,9 @@ function renderWrong(){
     return '<div class="word-item"><div class="main">' +
       '<span class="w">' + esc(w[0]) + '</span><span class="p">/' + esc(w[2]) + '/</span>' +
       '<span class="tag ' + r[1] + '">' + r[0] + '</span>' +
-      '<div class="d">' + w[3].map(function(d){ return "<div>" + esc(d) + "</div>"; }).join("") + "</div></div>" +
+      '<div class="d">' + w[3].map(function(d){ return "<div>" + esc(d) + "</div>"; }).join("") + "</div>" +
+      (isLearned(w[0]) ? '<div class="word-actions"><button class="small-btn" data-unlearn="' + esc(w[0]) + '">移出已学习</button></div>' : "") +
+      "</div>" +
       '<button class="mini-btn" data-speak="' + esc(w[0]) + '" aria-label="朗读 ' + esc(w[0]) + '">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="#1f6fe0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>' +
       '<button class="mini-btn" data-remove="' + esc(w[0]) + '" aria-label="移出错词本">' +
@@ -678,6 +1029,7 @@ function renderWrong(){
   box.querySelectorAll("[data-speak]").forEach(function(b){
     b.addEventListener("click", function(){ speak(b.getAttribute("data-speak")); });
   });
+  bindUnlearnButtons(box);
   box.querySelectorAll("[data-remove]").forEach(function(b){
     b.addEventListener("click", function(){
       delete state.wrong[b.getAttribute("data-remove")];
@@ -777,10 +1129,12 @@ function finishQuiz(){
 
 /* ---------- 搜索 ---------- */
 var searchFavOnly = false;
+var searchLearnedOnly = false;
 function renderSearch(){
   var q = document.getElementById("searchInput").value.trim().toLowerCase();
   var list = WORDS.filter(function(w){
     if(searchFavOnly && !state.fav[w[0]]) return false;
+    if(searchLearnedOnly && !isLearned(w[0])) return false;
     if(!q) return true;
     if(w[0].toLowerCase().indexOf(q) !== -1) return true;
     return w[3].join(" ").indexOf(q) !== -1;
@@ -788,17 +1142,21 @@ function renderSearch(){
   var total = list.length;
   list = list.slice(0, 50);
   document.getElementById("resultCount").textContent =
-    (searchFavOnly ? "收藏中共 " : "词库中共 ") + total + " 个词" + (total > 50 ? "，先显示前 50 个，输入关键词可缩小范围" : "");
+    (searchFavOnly ? "收藏中共 " : searchLearnedOnly ? "已学习中共 " : "词库中共 ") + total + " 个词" + (total > 50 ? "，先显示前 50 个，输入关键词可缩小范围" : "");
   var box = document.getElementById("searchList");
   if(!list.length){
-    box.innerHTML = '<div class="empty"><b>' + (searchFavOnly ? "还没有收藏的词" : "没找到这个词") + "</b>" +
-      (searchFavOnly ? "在学习卡片或词条右侧点星星，即可收藏到这里。" : "体验版词库为节选，可以换个关键词试试。") + "</div>";
+    box.innerHTML = '<div class="empty"><b>' + (searchFavOnly ? "还没有收藏的词" : searchLearnedOnly ? "还没有已学习的词" : "没找到这个词") + "</b>" +
+      (searchFavOnly ? "在学习卡片或词条右侧点星星，即可收藏到这里。" : searchLearnedOnly ? "学过的词会出现在这里，可以把没记牢的移出已学习、重新学一遍。" : "体验版词库为节选，可以换个关键词试试。") + "</div>";
     return;
   }
   box.innerHTML = list.map(function(w){
+    var statusTag = state.mastered[w[0]] ? '<span class="tag mastered">已掌握</span>'
+      : state.seen[w[0]] ? '<span class="tag learned">已学</span>' : "";
     return '<div class="word-item"><div class="main">' +
-      '<span class="w">' + esc(w[0]) + '</span><span class="p">英 /' + esc(w[1]) + '/　美 /' + esc(w[2]) + '/</span>' +
-      '<div class="d">' + w[3].map(function(d){ return "<div>" + esc(d) + "</div>"; }).join("") + "</div></div>" +
+      '<span class="w">' + esc(w[0]) + '</span><span class="p">英 /' + esc(w[1]) + '/　美 /' + esc(w[2]) + '/</span>' + statusTag +
+      '<div class="d">' + w[3].map(function(d){ return "<div>" + esc(d) + "</div>"; }).join("") + "</div>" +
+      (isLearned(w[0]) ? '<div class="word-actions"><button class="small-btn" data-unlearn="' + esc(w[0]) + '">移出已学习</button></div>' : "") +
+      "</div>" +
       '<button class="mini-btn" data-speak="' + esc(w[0]) + '" aria-label="朗读 ' + esc(w[0]) + '">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="#1f6fe0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>' +
       '<button class="mini-btn' + (state.fav[w[0]] ? " faved" : "") + '" data-fav="' + esc(w[0]) + '" aria-label="收藏 ' + esc(w[0]) + '">' +
@@ -810,6 +1168,7 @@ function renderSearch(){
   box.querySelectorAll("[data-fav]").forEach(function(b){
     b.addEventListener("click", function(){ toggleFav(b.getAttribute("data-fav")); });
   });
+  bindUnlearnButtons(box);
 }
 
 /* ---------- 视图切换与事件 ---------- */
@@ -836,20 +1195,25 @@ document.getElementById("gradeKnow").addEventListener("click", function(){ grade
 document.getElementById("speakBtn").addEventListener("click", function(){ if(state.current) speak(state.current[0]); });
 document.getElementById("favBtn").addEventListener("click", function(){ if(state.current) toggleFav(state.current[0]); });
 document.getElementById("reviewWrongBtn").addEventListener("click", startReview);
+document.getElementById("undoGradeBtn").addEventListener("click", undoGrade);
+document.getElementById("wordSheetOverlay").addEventListener("click", function(e){
+  if(e.target === this) closeWordSheet();
+});
 document.getElementById("searchInput").addEventListener("input", renderSearch);
-document.getElementById("chipAll").addEventListener("click", function(){
-  searchFavOnly = false;
-  this.classList.add("active");
-  document.getElementById("chipFav").classList.remove("active");
+function setSearchChip(which){
+  searchFavOnly = which === "fav";
+  searchLearnedOnly = which === "learned";
+  document.getElementById("chipAll").classList.toggle("active", which === "all");
+  document.getElementById("chipFav").classList.toggle("active", which === "fav");
+  document.getElementById("chipLearned").classList.toggle("active", which === "learned");
   renderSearch();
-});
-document.getElementById("chipFav").addEventListener("click", function(){
-  searchFavOnly = true;
-  this.classList.add("active");
-  document.getElementById("chipAll").classList.remove("active");
-  renderSearch();
-});
+}
+document.getElementById("chipAll").addEventListener("click", function(){ setSearchChip("all"); });
+document.getElementById("chipFav").addEventListener("click", function(){ setSearchChip("fav"); });
+document.getElementById("chipLearned").addEventListener("click", function(){ setSearchChip("learned"); });
 document.addEventListener("keydown", function(e){
+  if(sheetStack.length && e.key === "Escape"){ closeWordSheet(); return; }
+  if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undoGrade(); return; }
   if(!document.getElementById("view-study").classList.contains("active")) return;
   if(e.target.tagName === "INPUT") return;
   if(e.code === "Space"){ e.preventDefault(); flip(); }
@@ -884,6 +1248,8 @@ function switchBook(id){
   state.mode = "daily"; state.batch = 0; state.queue = []; state.current = null;
   state.flipped = false; state.dailySet = {}; state.mastered = {}; state.seen = {};
   state.wrong = {}; state.fav = {}; state.lastQuiz = null; state.checkins = {};
+  state.pendingFront = []; state.undoSnapshot = null;
+  closeWordSheet();
   state.quiz = null;
   loadState();
   renderBooks();
