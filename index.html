@@ -785,13 +785,25 @@ function updateStats(){
 
 /* ---------- 朗读与收藏 ---------- */
 function speak(word){
+  var text = String(word || "").trim();
+  if(!text) return;
   try{
-    if(!window.speechSynthesis) return;
-    speechSynthesis.cancel();
-    var u = new SpeechSynthesisUtterance(word);
-    u.lang = "en-US"; u.rate = 0.85;
-    speechSynthesis.speak(u);
-  }catch(e){}
+    /* APK 内优先用原生 TextToSpeech 桥（安卓 WebView 不支持 speechSynthesis） */
+    if(window.AndroidTTS && typeof window.AndroidTTS.speak === "function"){
+      window.AndroidTTS.speak(text);
+      return;
+    }
+    if(window.speechSynthesis && window.SpeechSynthesisUtterance){
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = "en-US"; u.rate = 0.85;
+      speechSynthesis.speak(u);
+      return;
+    }
+    showToast("当前环境不支持语音朗读，请用手机浏览器或 App 打开");
+  }catch(e){
+    try{ showToast("语音朗读失败，请检查系统文字转语音设置"); }catch(_){}
+  }
 }
 function toggleFav(word){
   if(state.fav[word]) delete state.fav[word]; else state.fav[word] = 1;
